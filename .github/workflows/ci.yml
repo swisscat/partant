@@ -1,0 +1,24 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      # Placeholder: this job never reads the real state.
+      TF_VAR_state_passphrase: ci-validation-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v1
+      - run: tofu fmt -check
+      - run: tofu init -backend=false
+      - run: tofu validate
