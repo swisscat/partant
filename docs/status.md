@@ -17,6 +17,9 @@ Last updated: 2026-12-29
 - Admins see the group link, replace it, create a personal link for someone who lost their access, and remove people.
   Removing really deletes the account and replaces the group link. Neither an admin nor their access can be removed there.
 
+- Installable, with help for each phone on the home page. It opens at once from a saved copy (`apps/web/public/sw.js`),
+  offers a new version when it finds one (`updates.ts`), and pulling down reloads everything. Same as Family planner.
+
 ## First admin, or no admin can log in
 
 1. On the phone, open `https://partant.swisscat.workers.dev/acces`, tap **Préparer un lien**, and copy the code. Keep the
@@ -27,12 +30,12 @@ Last updated: 2026-12-29
 
 ## To check
 
-- On a real iPhone and a real Android phone: joining, logging in again, and the link opened from WhatsApp.
+- On a real iPhone and a real Android phone: installing, a new version, joining, logging in again, and the link opened from WhatsApp.
 - CPU time of login in production, against the 10 ms limit of the free plan.
 
 ## Next
 
-1. Orders, then products, then installation help, then Claude.
+1. Orders, then products, then Claude.
 2. Leaving the group by oneself, and what happens to someone's orders when they leave.
 
 The app's address is `https://partant.swisscat.workers.dev`. Passkeys are tied to it: changing it means registering again.

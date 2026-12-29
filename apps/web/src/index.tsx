@@ -9,6 +9,8 @@ import {
 	removeMember,
 	replaceLink,
 } from "./api.ts";
+import { InstallPanel } from "./install.tsx";
+import { PullToRefresh, UpdateBanner } from "./refresh.tsx";
 import { ActionButton, LinkField, mount, Page } from "./ui.tsx";
 
 function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group) => void }) {
@@ -75,7 +77,7 @@ function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group)
 	);
 }
 
-function GroupPanel() {
+function GroupPanel({ visit }: { visit: number }) {
 	const [group, setGroup] = useState<Group | null>(null);
 	const [isSure, setIsSure] = useState(false);
 	const [failed, setFailed] = useState(false);
@@ -83,7 +85,7 @@ function GroupPanel() {
 		getGroup().then(setGroup, () => {
 			setFailed(true);
 		});
-	}, []);
+	}, [visit]);
 	if (!group) {
 		return <p>{failed ? "Le groupe n’a pas pu être chargé. Rouvrez l’app." : "Chargement…"}</p>;
 	}
@@ -138,18 +140,25 @@ function GroupPanel() {
 	);
 }
 
-function App() {
+/** Loads what is on screen again. Set by Home. */
+let reload = (): Promise<void> => Promise.resolve();
+
+function Home() {
 	/** Undefined while loading. */
 	const [user, setUser] = useState<User | null>();
 	const [offline, setOffline] = useState(false);
+	/** Changes at each refresh, so that the group loads again too. */
+	const [visit, setVisit] = useState(0);
 	const load = async () => {
 		setUser(await getMe());
 		setOffline(false);
+		setVisit((count) => count + 1);
 	};
 	useEffect(() => {
 		load().catch(() => {
 			setOffline(true);
 		});
+		reload = load;
 	}, []);
 	if (offline) {
 		return (
@@ -186,7 +195,8 @@ function App() {
 	return (
 		<Page title={`Bonjour ${user.displayName}`}>
 			<p>Vous êtes dans le groupe. Les commandes arrivent bientôt ici.</p>
-			{user.isAdmin && <GroupPanel />}
+			<InstallPanel />
+			{user.isAdmin && <GroupPanel visit={visit} />}
 			<section>
 				<ActionButton
 					quiet
@@ -202,4 +212,25 @@ function App() {
 	);
 }
 
+const refresh = (): Promise<void> => reload();
+
+const comeBack = (): void => {
+	// Without a connection, what is on screen stays.
+	void refresh().catch(() => null);
+};
+
+function App() {
+	return (
+		<>
+			<UpdateBanner onReturn={comeBack} />
+			<PullToRefresh reload={refresh} />
+			<Home />
+		</>
+	);
+}
+
 mount(<App />);
+
+if ("serviceWorker" in navigator) {
+	void navigator.serviceWorker.register("/sw.js");
+}
