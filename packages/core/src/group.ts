@@ -1,4 +1,5 @@
-import { AuthError, hashToken, INVITATION_SECONDS, newToken } from "./auth.ts";
+import { hashToken, INVITATION_SECONDS, newToken } from "./auth.ts";
+import { AppError } from "./errors.ts";
 
 export interface Member {
 	id: string;
@@ -49,7 +50,7 @@ export async function createRecovery(db: D1Database, userId: string): Promise<st
 		.bind(userId)
 		.first<string>("name");
 	if (member === null) {
-		throw new AuthError("member_unknown");
+		throw new AppError("member_unknown");
 	}
 	const token = newToken();
 	await db.batch([
@@ -64,19 +65,43 @@ export async function createRecovery(db: D1Database, userId: string): Promise<st
 }
 
 /**
- * Really deletes someone who is not an admin, with everything that lets them in. The group link is replaced,
- * because they know it.
+ * Really deletes someone who is not an admin, with everything that lets them in. The group link is replaced, because
+ * they know it. Past orders keep their amounts, without the name. Someone still in a current order cannot leave: the
+ * others count on them.
  */
 export async function removeMember(db: D1Database, userId: string): Promise<void> {
-	const removable = "(SELECT id FROM users WHERE id = ? AND is_admin = 0)";
-	const results = await db.batch([
-		db.prepare(`DELETE FROM sessions WHERE user_id IN ${removable}`).bind(userId),
-		db.prepare(`DELETE FROM passkeys WHERE user_id IN ${removable}`).bind(userId),
-		db.prepare(`DELETE FROM invitations WHERE user_id IN ${removable}`).bind(userId),
-		db.prepare("DELETE FROM users WHERE id = ? AND is_admin = 0").bind(userId),
-	]);
-	if (!results.at(-1)?.meta.changes) {
-		throw new AuthError("member_unknown");
+	const state = await db
+		.prepare(
+			`SELECT is_admin AS isAdmin, EXISTS (
+			   SELECT 1 FROM orders o LEFT JOIN participants p ON p.order_id = o.id
+			   WHERE o.stage IN ('open', 'ordered', 'ready')
+			     AND (o.starter_id = ?1 OR p.user_id = ?1 OR p.added_by = ?1)
+			 ) AS isBusy FROM users WHERE id = ?1`,
+		)
+		.bind(userId)
+		.first<{ isAdmin: number; isBusy: number }>();
+	if (!state || state.isAdmin) {
+		throw new AppError("member_unknown");
 	}
-	await setLink(db).run();
+	if (state.isBusy) {
+		throw new AppError("member_busy");
+	}
+	// If they join an order in the meantime, its reference to them makes the whole deletion fail.
+	await db.batch([
+		...[
+			"DELETE FROM sessions WHERE user_id = ?",
+			"DELETE FROM passkeys WHERE user_id = ?",
+			"DELETE FROM invitations WHERE user_id = ?",
+			"DELETE FROM idea_votes WHERE user_id = ?1 OR idea_id IN (SELECT id FROM ideas WHERE user_id = ?1)",
+			"DELETE FROM ideas WHERE user_id = ?",
+			`UPDATE orders SET starter_id = NULL, twint = '', pickup = ''
+			 WHERE starter_id = ? AND stage IN ('done', 'cancelled')`,
+			`UPDATE participants SET user_id = NULL, guest_name = 'Ancien membre'
+			 WHERE user_id = ? AND order_id IN (SELECT id FROM orders WHERE stage IN ('done', 'cancelled'))`,
+			`UPDATE participants SET added_by = NULL
+			 WHERE added_by = ? AND order_id IN (SELECT id FROM orders WHERE stage IN ('done', 'cancelled'))`,
+			"DELETE FROM users WHERE id = ?",
+		].map((sql) => db.prepare(sql).bind(userId)),
+		setLink(db),
+	]);
 }

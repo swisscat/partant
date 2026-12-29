@@ -59,6 +59,7 @@ jobs:
           curl -fsS --retry 12 --retry-delay 10 --retry-all-errors "$url/api/health"
           curl -fsS --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$url/"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/anything")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/mcp")" = 401
 
   infra:
     runs-on: ubuntu-latest
