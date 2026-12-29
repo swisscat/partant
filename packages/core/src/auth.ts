@@ -10,6 +10,8 @@ import {
 	verifyAuthenticationResponse,
 	verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import { AppError } from "./errors.ts";
+import { nameKey } from "./text.ts";
 
 /** The site passkeys belong to. `id` is the host name, `origin` the full address. */
 export interface RelyingParty {
@@ -25,25 +27,6 @@ export interface User {
 
 /** What a browser sends back, for a login or a registration. */
 export type PasskeyResponse = AuthenticationResponseJSON & RegistrationResponseJSON;
-
-export type AuthErrorCode =
-	| "link_invalid"
-	| "invitation_invalid"
-	| "group_full"
-	| "name_invalid"
-	| "name_taken"
-	| "member_unknown"
-	| "passkey_rejected";
-
-export class AuthError extends Error {
-	readonly code: AuthErrorCode;
-
-	constructor(code: AuthErrorCode) {
-		super(code);
-		this.name = "AuthError";
-		this.code = code;
-	}
-}
 
 /** Limits the damage if the group link spreads. */
 export const MAX_MEMBERS = 100;
@@ -98,19 +81,15 @@ async function useChallenge(db: D1Database, challenge: string): Promise<Challeng
 		.bind(challenge, Date.now())
 		.first<Challenge>();
 	if (!saved) {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	}
 	return saved;
 }
 
-/** Two names that look alike cannot both be used: "Léa" and "lea" have the same key. */
-export const nameKey = (name: string): string =>
-	name.normalize("NFD").replaceAll(/\p{M}/gu, "").replaceAll("’", "'").toLowerCase();
-
 function cleanName(name: string): string {
 	const displayName = name.trim().replaceAll(/\s+/g, " ").normalize("NFC");
 	if (!/^\p{L}[\p{L} .'’-]{0,29}$/u.test(displayName)) {
-		throw new AuthError("name_invalid");
+		throw new AppError("name_invalid");
 	}
 	return displayName;
 }
@@ -151,13 +130,13 @@ export async function startJoin(
 		.bind(link, nameKey(displayName))
 		.first<{ isValid: number; isTaken: number; members: number }>();
 	if (!state?.isValid) {
-		throw new AuthError("link_invalid");
+		throw new AppError("link_invalid");
 	}
 	if (state.isTaken) {
-		throw new AuthError("name_taken");
+		throw new AppError("name_taken");
 	}
 	if (state.members >= MAX_MEMBERS) {
-		throw new AuthError("group_full");
+		throw new AppError("group_full");
 	}
 	const userId = crypto.randomUUID();
 	const options = await registrationOptions(rp, userId, displayName, []);
@@ -180,7 +159,7 @@ export async function startInvitation(
 		.bind(link, Date.now())
 		.first<{ userId: string; displayName: string }>();
 	if (!invitation) {
-		throw new AuthError("invitation_invalid");
+		throw new AppError("invitation_invalid");
 	}
 	const { userId, displayName } = invitation;
 	const { results } = await db
@@ -201,7 +180,7 @@ export async function finishRegistration(
 ): Promise<string> {
 	const { purpose, link, userId, displayName } = await useChallenge(db, challenge);
 	if (purpose === "login" || displayName === null) {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	}
 	const { registrationInfo } = await verifyRegistrationResponse({
 		response,
@@ -211,10 +190,10 @@ export async function finishRegistration(
 		requireUserVerification: true,
 		supportedAlgorithmIDs: ALGORITHMS,
 	}).catch(() => {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	});
 	if (!registrationInfo) {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	}
 	const { credential } = registrationInfo;
 	const token = newToken();
@@ -261,12 +240,12 @@ export async function finishRegistration(
 		.catch((error: unknown) => {
 			// Two people chose the same name at the same time.
 			if (String(error).includes("UNIQUE constraint failed: users.name_key")) {
-				throw new AuthError("name_taken");
+				throw new AppError("name_taken");
 			}
 			throw error;
 		});
 	if (!saved?.meta.changes) {
-		throw new AuthError(isJoin ? "link_invalid" : "invitation_invalid");
+		throw new AppError(isJoin ? "link_invalid" : "invitation_invalid");
 	}
 	return token;
 }
@@ -304,7 +283,7 @@ export async function finishLogin(
 		.bind(response.id)
 		.first<{ publicKey: Array<number>; counter: number; userId: string }>();
 	if (purpose !== "login" || !passkey) {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	}
 	const { verified, authenticationInfo } = await verifyAuthenticationResponse({
 		response,
@@ -318,10 +297,10 @@ export async function finishLogin(
 		},
 		requireUserVerification: true,
 	}).catch(() => {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	});
 	if (!verified) {
-		throw new AuthError("passkey_rejected");
+		throw new AppError("passkey_rejected");
 	}
 	const token = newToken();
 	const now = Date.now();
@@ -335,6 +314,15 @@ export async function finishLogin(
 			.bind(await hashToken(token), passkey.userId, now + SESSION_SECONDS * 1000),
 	]);
 	return token;
+}
+
+/** Someone who connected Claude may have left the group since. */
+export async function findUser(db: D1Database, id: string): Promise<User | null> {
+	const user = await db
+		.prepare("SELECT id, display_name AS displayName, is_admin AS isAdmin FROM users WHERE id = ?")
+		.bind(id)
+		.first<{ id: string; displayName: string; isAdmin: number }>();
+	return user ? { ...user, isAdmin: user.isAdmin === 1 } : null;
 }
 
 /** Returns null when the session is unknown, expired or logged out. */

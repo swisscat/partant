@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { join } from "./api.ts";
-import { mount, Page, secret, useAction } from "./ui.tsx";
+import { followLinks, mount, Page, secret, useAction } from "./ui.tsx";
 
 function Join() {
 	const [name, setName] = useState("");
@@ -56,3 +56,4 @@ function Join() {
 }
 
 mount(<Join />);
+followLinks();

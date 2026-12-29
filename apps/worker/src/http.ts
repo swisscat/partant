@@ -8,7 +8,7 @@ export const CHALLENGE_COOKIE = "__Host-challenge";
 export const APP_HOST = "partant.swisscat.workers.dev";
 export const APP_ORIGIN = `https://${APP_HOST}`;
 
-const MAX_BODY_LENGTH = 16_384;
+const MAX_BODY_LENGTH = 65_536;
 
 /** Passkeys belong to the live address. `npm run dev` uses localhost, which never reaches production. */
 export const relyingParty = (request: Request): RelyingParty => {

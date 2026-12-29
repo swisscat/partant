@@ -4,7 +4,9 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./order-math": "./src/order-math.ts",
+		"./text": "./src/text.ts"
 	},
 	"dependencies": {
 		"@simplewebauthn/server": "14.2.1"

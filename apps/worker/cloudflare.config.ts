@@ -22,6 +22,7 @@ export default defineConfig({
 				id: "c2fe9b0c-14a0-4d32-8456-ea6257174d64",
 				name: "partant",
 			}),
+			OAUTH_KV: bindings.kv({ id: "99cb02ebaecb4d2cb2e4d38226384627" }),
 			// Login attempts, per IP address. The namespace is only a label, but the account shares it.
 			AUTH_LIMIT: bindings.rateLimit({ namespace: "2001", simple: { limit: 30, period: 60 } }),
 		},

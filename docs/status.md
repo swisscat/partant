@@ -5,7 +5,7 @@ Last updated: 2026-12-29
 ## Done
 
 - Prototype, spec, logo.
-- In Cloudflare: D1 database, KV namespace for Claude's connections (`99cb02ebaecb4d2cb2e4d38226384627`, not used yet)
+- In Cloudflare: D1 database, KV namespace for Claude's connections (`99cb02ebaecb4d2cb2e4d38226384627`)
   and backup bucket, all restricted to the EU and managed by OpenTofu since 2026-12-29.
 - Worker that refuses everything except `/api/health`, and a waiting page that can be installed on a phone.
 - Merging to `main` applies database migrations, publishes the Worker and checks the live address.
@@ -20,6 +20,10 @@ Last updated: 2026-12-29
 - Installable, with help for each phone on the home page. It opens at once from a saved copy (`apps/web/public/sw.js`),
   offers a new version when it finds one (`updates.ts`), and pulling down reloads everything. Same as Family planner.
 
+- Orders from start to finish, free baskets and shared boxes, ideas, and shops with their own products and pictures.
+  Changes made at the same moment do not overwrite each other: see `orders.version`.
+- Claude, at `https://partant.swisscat.workers.dev/mcp`: the address and what it may do are in the app's settings.
+
 ## First admin, or no admin can log in
 
 1. On the phone, open `https://partant.swisscat.workers.dev/acces`, tap **Préparer un lien**, and copy the code. Keep the
@@ -31,11 +35,14 @@ Last updated: 2026-12-29
 ## To check
 
 - On a real iPhone and a real Android phone: installing, a new version, joining, logging in again, and the link opened from WhatsApp.
-- CPU time of login in production, against the 10 ms limit of the free plan.
+- That poivre.ch answers the Worker, with `import_products`. If it refuses, Claude reads the site and uses
+  `save_products`.
+- CPU time of login and of Claude's calls in production, against the 10 ms limit of the free plan.
 
 ## Next
 
-1. Orders, then products, then Claude.
-2. Leaving the group by oneself, and what happens to someone's orders when they leave.
+1. Fill poivre.ch with Claude.
+2. Notifications.
+3. Leaving the group by oneself, and what happens to someone's orders when they leave.
 
 The app's address is `https://partant.swisscat.workers.dev`. Passkeys are tied to it: changing it means registering again.

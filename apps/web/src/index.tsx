@@ -1,180 +1,146 @@
-import { useEffect, useState } from "preact/hooks";
-import type { Group, User } from "./api.ts";
-import {
-	createRecovery,
-	getGroup,
-	getMe,
-	logIn,
-	logOut,
-	removeMember,
-	replaceLink,
-} from "./api.ts";
-import { InstallPanel } from "./install.tsx";
+import type { Idea, Order } from "@partant/core/order-math";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import type { Change, HomeData } from "./api.ts";
+import { changeOrder, getHome, logIn } from "./api.ts";
+import { Home, linkTo } from "./home.tsx";
+import { NewOrder } from "./new-order.tsx";
+import { OrderPage } from "./order.tsx";
 import { PullToRefresh, UpdateBanner } from "./refresh.tsx";
-import { ActionButton, LinkField, mount, Page } from "./ui.tsx";
+import { Settings } from "./settings.tsx";
+import { ActionButton, mount, Page } from "./ui.tsx";
 
-function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group) => void }) {
-	const [link, setLink] = useState("");
-	const [isSure, setIsSure] = useState(false);
-	if (member.isAdmin) {
+/** How often an open app looks for the others' changes. */
+const REFRESH_MS = 60_000;
+
+/** Loads what is on screen again. Set by Partant. */
+let reload = (): Promise<void> => Promise.resolve();
+const refresh = (): Promise<void> => reload();
+const comeBack = (): void => {
+	// Without a connection, what is on screen stays.
+	void refresh().catch(() => null);
+};
+
+const readHash = (): string => location.hash.slice(1);
+
+function Screen(props: {
+	data: HomeData;
+	hash: string;
+	onData: (data: HomeData) => void;
+	onLogOut: () => void;
+}) {
+	const { data, hash, onData } = props;
+	const { user, orders, ideas, shops } = data;
+	const setOrder = (order: Order) => {
+		const isKnown = orders.some(({ id }) => id === order.id);
+		onData({
+			...data,
+			orders: isKnown
+				? orders.map((other) => (other.id === order.id ? order : other))
+				: [...orders, order],
+		});
+	};
+	const [view = "", ...rest] = hash.split("-");
+	const id = rest.join("-");
+	if (view === "reglages") {
+		return <Settings user={user} onLogOut={props.onLogOut} />;
+	}
+	if (view === "nouvelle") {
 		return (
-			<li>
-				<p>
-					<b>{member.displayName}</b> <span class="muted">gère le groupe</span>
-				</p>
-			</li>
+			<NewOrder
+				key={id}
+				shops={shops}
+				idea={ideas.find((idea) => idea.id === id)}
+				onStarted={async (order) => {
+					// The shop may be new, and the idea gone.
+					await refresh();
+					location.hash = linkTo(order);
+				}}
+			/>
+		);
+	}
+	if (view === "commande") {
+		const order = orders.find((other) => other.id === id);
+		return order ? (
+			<OrderPage
+				key={order.id}
+				order={order}
+				userId={user.id}
+				change={async (change: Change) => {
+					try {
+						setOrder(await changeOrder(order.id, change));
+					} catch (error) {
+						comeBack();
+						throw error;
+					}
+				}}
+				onDeleted={() => {
+					onData({ ...data, orders: orders.filter((other) => other.id !== order.id) });
+					location.hash = "";
+				}}
+			/>
+		) : (
+			<Page title="Commande introuvable" isInner>
+				<p>Elle a peut-être été supprimée.</p>
+			</Page>
 		);
 	}
 	return (
-		<li>
-			<details>
-				<summary>{member.displayName}</summary>
-				<div class="stack">
-					{link ? (
-						<LinkField
-							label={`Lien personnel de ${member.displayName}, valable une fois pendant 24 heures`}
-							url={link}
-							text="Voici votre nouvel accès à Partant. Gardez ce lien pour vous."
-						/>
-					) : (
-						<ActionButton
-							quiet
-							action={async () => {
-								const { token } = await createRecovery(member.id);
-								setLink(`${location.origin}/acces#${token}`);
-							}}
-						>
-							Accès perdu : créer un lien personnel
-						</ActionButton>
-					)}
-					{isSure ? (
-						<>
-							<p>
-								{member.displayName} perdra son accès, et le lien du groupe changera. C’est
-								définitif.
-							</p>
-							<ActionButton
-								action={async () => {
-									onRemoved(await removeMember(member.id));
-								}}
-							>
-								Oui, supprimer {member.displayName}
-							</ActionButton>
-						</>
-					) : (
-						<ActionButton
-							quiet
-							action={() => {
-								setIsSure(true);
-							}}
-						>
-							Supprimer du groupe
-						</ActionButton>
-					)}
-				</div>
-			</details>
-		</li>
+		<Home
+			data={data}
+			onIdeas={(latest: Array<Idea>) => {
+				onData({ ...data, ideas: latest });
+			}}
+		/>
 	);
 }
 
-function GroupPanel({ visit }: { visit: number }) {
-	const [group, setGroup] = useState<Group | null>(null);
-	const [isSure, setIsSure] = useState(false);
-	const [failed, setFailed] = useState(false);
-	useEffect(() => {
-		getGroup().then(setGroup, () => {
-			setFailed(true);
-		});
-	}, [visit]);
-	if (!group) {
-		return <p>{failed ? "Le groupe n’a pas pu être chargé. Rouvrez l’app." : "Chargement…"}</p>;
-	}
-	const renew = async () => {
-		setGroup(await replaceLink());
-		setIsSure(false);
-	};
-	return (
-		<>
-			<section class="panel stack">
-				<h2>Lien du groupe</h2>
-				{group.link ? (
-					<>
-						<p>Toute personne qui a ce lien peut rejoindre le groupe.</p>
-						<LinkField
-							label="Lien à partager"
-							url={`${location.origin}/rejoindre#${group.link}`}
-							text="Rejoignez Partant, pour nos commandes groupées entre voisins :"
-						/>
-						{isSure ? (
-							<>
-								<p>L’ancien lien ne marchera plus. Les membres actuels gardent leur accès.</p>
-								<ActionButton action={renew}>Oui, changer le lien</ActionButton>
-							</>
-						) : (
-							<ActionButton
-								quiet
-								action={() => {
-									setIsSure(true);
-								}}
-							>
-								Changer le lien
-							</ActionButton>
-						)}
-					</>
-				) : (
-					<>
-						<p>Créez-le, puis partagez-le avec vos voisins.</p>
-						<ActionButton action={renew}>Créer le lien</ActionButton>
-					</>
-				)}
-			</section>
-			<section>
-				<h2>Membres ({group.members.length})</h2>
-				<ul>
-					{group.members.map((member) => (
-						<Member key={member.id} member={member} onRemoved={setGroup} />
-					))}
-				</ul>
-			</section>
-		</>
-	);
-}
-
-/** Loads what is on screen again. Set by Home. */
-let reload = (): Promise<void> => Promise.resolve();
-
-function Home() {
-	/** Undefined while loading. */
-	const [user, setUser] = useState<User | null>();
+function Partant() {
+	/** Undefined while loading, null when nobody is logged in. */
+	const [data, setData] = useState<HomeData | null>();
 	const [offline, setOffline] = useState(false);
-	/** Changes at each refresh, so that the group loads again too. */
-	const [visit, setVisit] = useState(0);
+	const [hash, setHash] = useState(readHash);
 	const load = async () => {
-		setUser(await getMe());
+		setData(await getHome());
 		setOffline(false);
-		setVisit((count) => count + 1);
 	};
 	useEffect(() => {
 		load().catch(() => {
 			setOffline(true);
 		});
 		reload = load;
+		const follow = () => {
+			setHash(readHash());
+		};
+		globalThis.addEventListener("hashchange", follow);
+		const timer = setInterval(() => {
+			if (document.visibilityState === "visible") {
+				comeBack();
+			}
+		}, REFRESH_MS);
+		return () => {
+			globalThis.removeEventListener("hashchange", follow);
+			clearInterval(timer);
+		};
 	}, []);
-	if (offline) {
+	useLayoutEffect(() => {
+		globalThis.scrollTo(0, 0);
+	}, [hash]);
+
+	if (offline && !data) {
 		return (
 			<Page title="Pas de connexion">
 				<ActionButton action={load}>Réessayer</ActionButton>
 			</Page>
 		);
 	}
-	if (user === undefined) {
+	if (data === undefined) {
 		return (
 			<Page title="Chargement…">
 				<p />
 			</Page>
 		);
 	}
-	if (user === null) {
+	if (data === null) {
 		return (
 			<Page title="Qui est partant ?">
 				<div class="stack">
@@ -193,38 +159,24 @@ function Home() {
 		);
 	}
 	return (
-		<Page title={`Bonjour ${user.displayName}`}>
-			<p>Vous êtes dans le groupe. Les commandes arrivent bientôt ici.</p>
-			<InstallPanel />
-			{user.isAdmin && <GroupPanel visit={visit} />}
-			<section>
-				<ActionButton
-					quiet
-					action={async () => {
-						await logOut();
-						setUser(null);
-					}}
-				>
-					Se déconnecter
-				</ActionButton>
-			</section>
-		</Page>
+		<Screen
+			data={data}
+			hash={hash}
+			onData={setData}
+			onLogOut={() => {
+				setData(null);
+				location.hash = "";
+			}}
+		/>
 	);
 }
-
-const refresh = (): Promise<void> => reload();
-
-const comeBack = (): void => {
-	// Without a connection, what is on screen stays.
-	void refresh().catch(() => null);
-};
 
 function App() {
 	return (
 		<>
 			<UpdateBanner onReturn={comeBack} />
 			<PullToRefresh reload={refresh} />
-			<Home />
+			<Partant />
 		</>
 	);
 }

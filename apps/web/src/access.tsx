@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { acceptInvitation } from "./api.ts";
-import { ActionButton, LinkField, mount, Page, secret } from "./ui.tsx";
+import { ActionButton, followLinks, LinkField, mount, Page, secret } from "./ui.tsx";
 
 // "#<token>" is a personal link to open. "#nouveau=<token>" prepares one for the "Invite" GitHub workflow, for the
 // first admin or when no admin can log in.
@@ -92,3 +92,4 @@ function Access() {
 }
 
 mount(<Access />);
+followLinks();

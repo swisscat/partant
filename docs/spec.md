@@ -19,14 +19,16 @@ There is also a list of ideas, which can become orders.
 
 ## Products
 
-- Searching a shop calls its public WooCommerce feed through the Worker, `/wp-json/wc/store/v1/products`, only
-  when someone searches, with a short cache. `type=variation` returns each size with its own price, reference,
-  stock and image. poivre.ch asks robots for 10 seconds between requests: never copy the catalogue.
-- Only products someone picks are saved: shop, reference, name, size, page address, image address, last price
-  and its date. Prices from past orders are kept.
+- Each order location ("lieu de commande") has its own list of products. An order offers only those of its shop.
+- Claude fills the list, from the shop's website: `import_products` reads its public WooCommerce feed,
+  `/wp-json/wc/store/v1/products`, one search or page at a time, with each size, price, stock and picture. For other
+  shops, Claude reads the site itself and uses `save_products`. Importing again updates prices.
+- poivre.ch asks robots for 10 seconds between requests, so a shop is never asked more often. Import what the group
+  may order, not everything.
+- Anyone can also type a missing item, with its price, while ordering. It joins the shop's list.
 - An order line keeps its own copy of the name and price, so later changes do not rewrite it.
-- Images are shown from the shop's address, not copied. Only shops on a list may be loaded.
-- For other shops, or if a feed stops working: name, price, link and image address by hand.
+- Pictures are shown from the shop's address, not copied, and without telling the shop which page shows them. If one
+  does not load, the product's first letter replaces it.
 
 poivre.ch, from its terms on 2026-12-29: shipping CHF 9.50, free **above** CHF 100.00.
 
@@ -38,9 +40,9 @@ they need the installed app.
 
 ## Claude (MCP)
 
-Each neighbour can connect their own Claude and sees only what the app shows them. Planned tools: list orders, see one,
-search products, join or change one's own basket, suggest an idea, start an order, and get the shopping list. Not
-offered: confirming payments, closing or cancelling an order, removing people, deleting data.
+Each neighbour can connect their own Claude and sees only what the app shows them. They can see orders and the shopping
+list, start an order, change their own basket or box share, leave an order, suggest an idea, and manage shops and their
+products. Not offered: confirming payments, closing or cancelling an order, removing people, deleting data.
 
 ## Not included
 

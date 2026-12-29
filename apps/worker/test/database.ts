@@ -1,12 +1,27 @@
 import { env } from "cloudflare:workers";
 import init from "../../../packages/db/migrations/0001_init.sql?raw";
 import login from "../../../packages/db/migrations/0002_login.sql?raw";
+import orders from "../../../packages/db/migrations/0003_orders.sql?raw";
 
-const TABLES = ["sessions", "passkeys", "group_link", "invitations", "auth_challenges", "users"];
+const TABLES = [
+	"idea_votes",
+	"ideas",
+	"lines",
+	"participants",
+	"orders",
+	"products",
+	"shops",
+	"sessions",
+	"passkeys",
+	"group_link",
+	"invitations",
+	"auth_challenges",
+	"users",
+];
 
 export async function resetDatabase(): Promise<void> {
 	await env.DB.batch(TABLES.map((table) => env.DB.prepare(`DROP TABLE IF EXISTS ${table}`)));
-	const statements = [init, login]
+	const statements = [init, login, orders]
 		.join("\n")
 		.replaceAll(/^--.*$/gm, "")
 		.split(";")

@@ -16,10 +16,11 @@ Work on a branch and open a pull request. Start with `docs/status.md`, and updat
 - `docs/spec.md`: what the app does. `docs/prototype/`: the clickable prototype, for reference only.
 - `brand/`: logo and icons. `logo.svg` has no background and follows the light or dark theme. Phone icons need a filled square, so they are on white.
 
-- `apps/worker/`: the single Cloudflare Worker. Later also MCP.
+- `apps/worker/`: the single Cloudflare Worker (API and MCP).
 - `apps/web/`: the web app (Preact), in French. It builds into `apps/worker/public/`, which the Worker serves as
   static files. Those are public: never put anyone's data in them.
-- `packages/core/`: all business logic, shared by the API and MCP.
+- `packages/core/`: all business logic, shared by the API and MCP. `order-math.ts` and `text.ts` also run on the
+  phone, so they import no library and no server code.
 - `packages/db/migrations/`: D1 schema.
 
 ## Commands
