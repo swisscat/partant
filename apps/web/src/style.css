@@ -1,0 +1,28 @@
+:root {
+	color-scheme: light dark;
+	--page: light-dark(#fff, #1b0e1d);
+	--text: light-dark(#2b1030, #fbeef6);
+	font: 17px/1.45 system-ui;
+	background: var(--page);
+	color: var(--text);
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	min-height: 100dvh;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 0.75rem;
+	padding: 1rem;
+	box-sizing: border-box;
+	text-align: center;
+}
+
+h1,
+p {
+	margin: 0;
+}

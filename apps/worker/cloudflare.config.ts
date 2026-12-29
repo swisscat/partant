@@ -1,0 +1,27 @@
+import { bindings, defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+// The IDs below are identifiers, not secrets. OpenTofu (infra/) owns these resources.
+export default defineConfig({
+	accountId: "8ccb17d6bc066ad1962860f718df9d84",
+	worker: {
+		name: "partant",
+		compatibilityDate: "2026-12-17",
+		entrypoint,
+		workersDev: true,
+		previewUrls: false,
+		observability: {
+			enabled: true,
+			// The group link will have its secret there.
+			redactQueryString: true,
+			logs: { enabled: true },
+			traces: { enabled: true, headSamplingRate: 0.05 },
+		},
+		env: {
+			DB: bindings.d1({
+				id: "c2fe9b0c-14a0-4d32-8456-ea6257174d64",
+				name: "partant",
+			}),
+		},
+	},
+});

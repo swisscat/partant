@@ -8,6 +8,58 @@ permissions:
   contents: read
 
 jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Try the backup on a local database
+        run: npm run db:local && npm run backup -- -- --local
+        env:
+          BACKUP_PASSPHRASE: ci-validation-only-not-a-secret
+      - run: npm run deploy -- -- --dry-run --no-provision
+
+  # Merge to main: update the database, publish, then check the live app.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [app, infra]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      CF_SEND_TELEMETRY: "false"
+      CLOUDFLARE_ACCOUNT_ID: 8ccb17d6bc066ad1962860f718df9d84
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Apply database migrations
+        run: npm run db:remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publish
+        run: npm run deploy -- -- --no-provision
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Check the live app
+        run: |
+          url=https://partant.swisscat.workers.dev
+          curl -fsS --retry 12 --retry-delay 10 --retry-all-errors "$url/api/health"
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$url/"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/anything")" = 401
+
   infra:
     runs-on: ubuntu-latest
     defaults:

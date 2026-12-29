@@ -1,0 +1,29 @@
+{
+	"name": "@partant/worker",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "npm run build -w @partant/web && cf dev",
+		"build": "npm run build -w @partant/web && cf build",
+		"deploy": "npm run build -w @partant/web && cf deploy",
+		"check": "cf workers types && vp check",
+		"format": "vp fmt . ../../packages",
+		"test": "vp test run",
+		"db:local": "cf d1 migrations apply c2fe9b0c-14a0-4d32-8456-ea6257174d64 --dir ../../packages/db/migrations --local",
+		"db:remote": "cf d1 migrations apply c2fe9b0c-14a0-4d32-8456-ea6257174d64 --dir ../../packages/db/migrations",
+		"backup": "node scripts/backup.mjs"
+	},
+	"dependencies": {
+		"@partant/core": "*"
+	},
+	"devDependencies": {
+		"@cloudflare/oxlint-config": "0.3.0",
+		"@cloudflare/vite-plugin": "^2.0.0",
+		"@cloudflare/vitest-plugin": "^1.8.3",
+		"cf": "^1.3.0",
+		"typescript": "^7.0.2",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+		"vite-plus": "1.10.0",
+		"vitest": "5.1.2"
+	}
+}

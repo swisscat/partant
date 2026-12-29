@@ -16,8 +16,17 @@ Work on a branch and open a pull request. Start with `docs/status.md`, and updat
 - `docs/spec.md`: what the app does. `docs/prototype/`: the clickable prototype, for reference only.
 - `brand/`: logo and icons. `logo.svg` has no background and follows the light or dark theme. Phone icons need a filled square, so they are on white.
 
-To come: `apps/worker/` (API and MCP), `apps/web/` (Preact), `packages/core/` (all business logic, shared
-by the API and MCP), `packages/db/migrations/`.
+- `apps/worker/`: the single Cloudflare Worker. Later also MCP.
+- `apps/web/`: the web app (Preact), in French. It builds into `apps/worker/public/`, which the Worker serves as
+  static files. Those are public: never put anyone's data in them.
+- `packages/core/`: all business logic, shared by the API and MCP.
+- `packages/db/migrations/`: D1 schema.
+
+## Commands
+
+`npm run dev` · `npm run check` · `npm test` · `npm run build` · `npm run db:local`
+
+Run check, test and build before finishing any change.
 
 ## Rules
 
@@ -29,6 +38,10 @@ by the API and MCP), `packages/db/migrations/`.
 - An infrastructure change goes in its own pull request, merged before the code that needs it.
 - The Cloudflare account also runs Family planner. Never touch its resources, and keep daily use low: the
   free plan's limits are shared.
+- Merging to `main` publishes: CI runs the tests, applies migrations, then deploys. Never run `npm run deploy` or
+  `npm run db:remote` from a session.
+- Migrations run before the new code is live, so the code already online must keep working with them. Never edit an
+  applied migration: add a new one.
 - Use `cf`, not Wrangler. Always give bindings an `id`, so a deploy never creates resources.
 - Every route is closed unless it is deliberately public.
 - This is other people's data: deleting an account or an order really deletes it.
