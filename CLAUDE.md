@@ -14,7 +14,7 @@ Work on a branch and open a pull request. Start with `docs/status.md`, and updat
 
 - `infra/`: OpenTofu. Owns D1, KV and R2.
 - `docs/spec.md`: what the app does. `docs/prototype/`: the clickable prototype, for reference only.
-- `brand/`: logo and icons.
+- `brand/`: logo and icons. `logo.svg` has no background and follows the light or dark theme. Phone icons need a filled square, so they are on white.
 
 To come: `apps/worker/` (API and MCP), `apps/web/` (Preact), `packages/core/` (all business logic, shared
 by the API and MCP), `packages/db/migrations/`.
