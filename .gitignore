@@ -1,0 +1,22 @@
+node_modules/
+dist/
+# Built from apps/web
+apps/worker/public/
+.cloudflare/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.log
+.DS_Store
+
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tofu.plan
+plan.json
+plan.txt
+*.auto.tfvars
