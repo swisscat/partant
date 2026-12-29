@@ -163,3 +163,29 @@ details .stack {
 	color: var(--error);
 	font-weight: 600;
 }
+
+/* Installed, the app has its own way to refresh. */
+@media (display-mode: standalone) {
+	html {
+		overscroll-behavior-y: contain;
+	}
+}
+
+.pull {
+	position: fixed;
+	z-index: 1;
+	inset: calc(env(safe-area-inset-top) + 0.4rem) 0 auto;
+	color: var(--dark);
+	font-size: 0.95rem;
+	font-weight: 600;
+	text-align: center;
+	pointer-events: none;
+}
+
+.new-version {
+	position: sticky;
+	z-index: 2;
+	top: 0;
+	padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
+	background: var(--page);
+}
