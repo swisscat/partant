@@ -5,5 +5,8 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@simplewebauthn/server": "14.2.1"
 	}
 }

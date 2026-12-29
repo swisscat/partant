@@ -1,0 +1,36 @@
+name: Invite
+# For the first admin, or when no admin can log in. Activates a personal link prepared on https://partant.swisscat.workers.dev/acces
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "First name. A new name creates an admin. An existing one, written exactly as in the app, gets a new passkey, and stays as it is."
+        required: true
+      code:
+        description: "Code shown on the page (not the link)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  invite:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_SEND_TELEMETRY: "false"
+      CLOUDFLARE_ACCOUNT_ID: 8ccb17d6bc066ad1962860f718df9d84
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Activate the link
+        run: npm run invite
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          INVITE_NAME: ${{ inputs.name }}
+          INVITE_CODE: ${{ inputs.code }}

@@ -1,6 +1,6 @@
 # 2. Log in with a passkey
 
-Date: 2026-12-29. Status: proposed.
+Date: 2026-12-29. Status: accepted.
 
 **Decision.** A neighbour opens the group link, gives a first name and confirms with Face ID or a fingerprint.
 
@@ -9,4 +9,4 @@ Claude can each be a separate browser session, so people must be able to log in 
 already has this code.
 
 **Trade-offs.** Passkeys belong to the address `partant.swisscat.workers.dev`: changing it means registering
-again. A lost passkey needs a new link from someone in the group.
+again. A lost passkey needs a personal link from an admin.
