@@ -9,7 +9,7 @@ export default defineConfig({
 		// The strict content policy in public/_headers allows no inline file.
 		assetsInlineLimit: 0,
 		modulePreload: { polyfill: false },
-		rollupOptions: { input: ["index.html"] },
+		rollupOptions: { input: ["index.html", "rejoindre.html", "acces.html"] },
 	},
 	fmt: { useTabs: true },
 	lint: {

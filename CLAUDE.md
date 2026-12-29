@@ -48,4 +48,5 @@ Run check, test and build before finishing any change.
 - Money never passes through the app.
 - Screens are in French only, for now.
 - Free plan limits: 10 ms CPU and 50 D1 queries per request.
+- Secrets in links stay after the `#`, which browsers never send to the server.
 - No secrets in Git, logs or OpenTofu state.

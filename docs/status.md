@@ -12,9 +12,27 @@ Last updated: 2026-12-29
 - Backups: every night, an encrypted copy goes to `partant-backups`, then is restored into an empty database and
   compared. GitHub emails the owner if it fails.
 
+- Login with a passkey (face, finger or the phone's code) and sessions of 180 days. Neighbours join with one group link
+  and a first name. Names are unique whatever the accents and capitals.
+- Admins see the group link, replace it, create a personal link for someone who lost their access, and remove people.
+  Removing really deletes the account and replaces the group link. Neither an admin nor their access can be removed there.
+
+## First admin, or no admin can log in
+
+1. On the phone, open `https://partant.swisscat.workers.dev/acces`, tap **Préparer un lien**, and copy the code. Keep the
+   page open.
+2. In GitHub, **Actions > Invite > Run workflow**: enter the first name and paste the code. A new name creates an admin.
+   An existing one, written exactly as in the app, gets a new passkey and stays as it is.
+3. When it has finished, go back to the page and tap **Ouvrir mon lien**. It works once, for 24 hours.
+
+## To check
+
+- On a real iPhone and a real Android phone: joining, logging in again, and the link opened from WhatsApp.
+- CPU time of login in production, against the 10 ms limit of the free plan.
+
 ## Next
 
-1. Passkey login and the group link.
-2. Orders, then products, then installation help, then Claude.
+1. Orders, then products, then installation help, then Claude.
+2. Leaving the group by oneself, and what happens to someone's orders when they leave.
 
-The app's address is `https://partant.swisscat.workers.dev`.
+The app's address is `https://partant.swisscat.workers.dev`. Passkeys are tied to it: changing it means registering again.

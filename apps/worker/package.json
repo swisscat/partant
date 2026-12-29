@@ -7,14 +7,15 @@
 		"build": "npm run build -w @partant/web && cf build",
 		"deploy": "npm run build -w @partant/web && cf deploy",
 		"check": "cf workers types && vp check",
-		"format": "vp fmt . ../../packages",
 		"test": "vp test run",
 		"db:local": "cf d1 migrations apply c2fe9b0c-14a0-4d32-8456-ea6257174d64 --dir ../../packages/db/migrations --local",
 		"db:remote": "cf d1 migrations apply c2fe9b0c-14a0-4d32-8456-ea6257174d64 --dir ../../packages/db/migrations",
-		"backup": "node scripts/backup.mjs"
+		"backup": "node scripts/backup.mjs",
+		"invite": "scripts/invite.sh"
 	},
 	"dependencies": {
-		"@partant/core": "*"
+		"@partant/core": "*",
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@cloudflare/oxlint-config": "0.3.0",

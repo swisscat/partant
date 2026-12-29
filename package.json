@@ -2,7 +2,10 @@
 	"name": "partant",
 	"private": true,
 	"type": "module",
-	"workspaces": ["apps/*", "packages/*"],
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
 	"scripts": {
 		"dev": "npm run dev -w @partant/worker",
 		"build": "npm run build -w @partant/worker",
@@ -11,11 +14,18 @@
 		"deploy": "npm run deploy -w @partant/worker",
 		"db:local": "npm run db:local -w @partant/worker",
 		"db:remote": "npm run db:remote -w @partant/worker",
-		"backup": "npm run backup -w @partant/worker"
+		"backup": "npm run backup -w @partant/worker",
+		"invite": "npm run invite -w @partant/worker",
+		"format": "vp fmt apps packages"
 	},
 	"overrides": {
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
 		"vitest": "5.1.2"
 	},
-	"engines": { "node": "^22.19.0 || ^24.11.0 || >=26.0.0" }
+	"engines": {
+		"node": "^22.19.0 || ^24.11.0 || >=26.0.0"
+	},
+	"devDependencies": {
+		"vite-plus": "1.10.0"
+	}
 }

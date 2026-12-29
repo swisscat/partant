@@ -15,8 +15,8 @@ describe("worker", () => {
 		expect(response.status).toBe(401);
 	});
 
-	it("keeps writing closed", async () => {
+	it("refuses writing without our own page", async () => {
 		const response = await exports.default.fetch(`${origin}/api/health`, { method: "POST" });
-		expect(response.status).toBe(401);
+		expect(response.status).toBe(403);
 	});
 });

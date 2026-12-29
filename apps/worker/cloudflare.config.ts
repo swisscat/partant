@@ -12,7 +12,7 @@ export default defineConfig({
 		previewUrls: false,
 		observability: {
 			enabled: true,
-			// The group link will have its secret there.
+			// In case a secret ever ends up there.
 			redactQueryString: true,
 			logs: { enabled: true },
 			traces: { enabled: true, headSamplingRate: 0.05 },
@@ -22,6 +22,8 @@ export default defineConfig({
 				id: "c2fe9b0c-14a0-4d32-8456-ea6257174d64",
 				name: "partant",
 			}),
+			// Login attempts, per IP address. The namespace is only a label, but the account shares it.
+			AUTH_LIMIT: bindings.rateLimit({ namespace: "2001", simple: { limit: 30, period: 60 } }),
 		},
 	},
 });
