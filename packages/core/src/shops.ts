@@ -69,6 +69,22 @@ export async function saveShop(
 }
 
 /** Everything one can order there, by name then price. */
+/**
+ * What the app offers to pick, as JSON text made by the database: a shop can have thousands of products, and reading
+ * then writing each of them here would use up the time a request is allowed.
+ */
+export async function getChoicesJson(db: D1Database, shopId: string): Promise<string> {
+	const row = await db
+		.prepare(
+			`SELECT json_group_array(json_object('id', id, 'name', name, 'size', size, 'image', image, 'price', price,
+			   'isKnown', json(iif(EXISTS (SELECT 1 FROM lines l WHERE l.product_id = p.id), 'true', 'false')))) AS list
+			 FROM (SELECT * FROM products WHERE shop_id = ? AND is_available = 1 ORDER BY name, price) p`,
+		)
+		.bind(shopId)
+		.first<{ list: string }>();
+	return row?.list ?? "[]";
+}
+
 export async function getProducts(db: D1Database, shopId: string): Promise<Array<Product>> {
 	const { results } = await db
 		.prepare(
@@ -220,8 +236,9 @@ export function readFeedItem(item: FeedItem): ProductValues | null {
 	};
 }
 
+// "images.thumbnail" would be shorter, but WooCommerce then leaves the pictures out of a list.
 const FIELDS =
-	"id,name,variation,sku,permalink,is_in_stock,prices.price,prices.currency_code,prices.currency_minor_unit,images.thumbnail";
+	"id,name,variation,sku,permalink,is_in_stock,prices.price,prices.currency_code,prices.currency_minor_unit,images";
 /** What poivre.ch asks of robots, between two calls. */
 const WAIT_MS = 10_000;
 const TIMEOUT_MS = 10_000;

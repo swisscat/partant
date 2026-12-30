@@ -1,4 +1,4 @@
-import type { Product, Shop } from "@partant/core/order-math";
+import type { Choice, Shop } from "@partant/core/order-math";
 import { francs } from "@partant/core/order-math";
 import { nameKey } from "@partant/core/text";
 import { useEffect, useState } from "preact/hooks";
@@ -12,9 +12,9 @@ import { Picture } from "./visual.tsx";
 const MAX_SHOWN = 40;
 
 /** Products of a shop, kept while the app is open. */
-const saved = new Map<string, Array<Product>>();
+const saved = new Map<string, Array<Choice>>();
 
-async function loadProducts(shopId: string): Promise<Array<Product>> {
+async function loadProducts(shopId: string): Promise<Array<Choice>> {
 	const latest = await getProducts(shopId);
 	saved.set(shopId, latest);
 	return latest;
@@ -23,11 +23,11 @@ async function loadProducts(shopId: string): Promise<Array<Product>> {
 interface Group {
 	name: string;
 	image: string | null;
-	sizes: Array<Product>;
+	sizes: Array<Choice>;
 }
 
 /** The sizes of one product together, cheapest first. */
-function group(products: Array<Product>): Array<Group> {
+function group(products: Array<Choice>): Array<Group> {
 	const groups = new Map<string, Group>();
 	for (const product of products) {
 		const same = groups.get(product.name);
@@ -60,13 +60,12 @@ export function Picker(props: {
 	}, [shop.id]);
 
 	const words = nameKey(search).split(" ").filter(Boolean);
-	const available = products.filter(({ isAvailable }) => isAvailable);
-	const known = available.filter(({ isKnown }) => isKnown);
+	const known = products.filter(({ isKnown }) => isKnown);
 	const isSearching = words.length > 0;
-	const start = known.length > 0 ? known : available;
+	const start = known.length > 0 ? known : products;
 	const found = group(
 		isSearching
-			? available.filter((product) => {
+			? products.filter((product) => {
 					const key = nameKey(`${product.name} ${product.size}`);
 					return words.every((word) => key.includes(word));
 				})

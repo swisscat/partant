@@ -70,7 +70,7 @@ async function loadOrders(
 				   coalesce(u.display_name, p.guest_name) AS name, p.min_kg AS minKg, p.max_kg AS maxKg, p.kg,
 				   p.payment, p.is_collected AS isCollected
 				 FROM participants p LEFT JOIN users u ON u.id = p.user_id
-				 WHERE p.order_id IN (${chosen}) ORDER BY p.created_at, p.id`,
+				 WHERE p.order_id IN (${chosen}) ORDER BY p.created_at, p.rowid`,
 			)
 			.bind(...values),
 		db
@@ -78,7 +78,7 @@ async function loadOrders(
 				`SELECT l.id, l.participant_id AS participantId, l.product_id AS productId, l.name, l.size, l.link,
 				   l.image, l.price, l.quantity, l.is_missing AS isMissing
 				 FROM lines l JOIN participants p ON p.id = l.participant_id
-				 WHERE p.order_id IN (${chosen}) ORDER BY l.created_at, l.id`,
+				 WHERE p.order_id IN (${chosen}) ORDER BY l.created_at, l.rowid`,
 			)
 			.bind(...values),
 	]);

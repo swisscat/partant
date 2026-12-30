@@ -76,6 +76,9 @@ export interface Product {
 	isKnown: boolean;
 }
 
+/** A product that can be picked now. */
+export type Choice = Pick<Product, "id" | "name" | "size" | "image" | "price" | "isKnown">;
+
 export interface Idea {
 	id: string;
 	text: string;

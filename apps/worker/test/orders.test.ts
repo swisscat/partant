@@ -7,6 +7,7 @@ import {
 	fillBoxes,
 	getOrder,
 	getOrders,
+	getChoicesJson,
 	getProducts,
 	removeMember,
 	saveProducts,
@@ -325,6 +326,34 @@ describe("shops", () => {
 		const products = await getProducts(env.DB, shop.id);
 		expect(products).toHaveLength(2);
 		expect(products.find(({ price }) => price === 700)).toMatchObject({ image, isAvailable: true });
+	});
+
+	it("offers only what is available, from A to Z", async () => {
+		expect(await getChoicesJson(env.DB, shop.id)).toBe("[]");
+		await saveProducts(env.DB, shop.id, [
+			{ name: "Kampot", size: "50 g", price: 685 },
+			{ name: "Épuisé", price: 700, isAvailable: false },
+			{ name: 'Curry "doux"', price: 500 },
+		]);
+		const choices: unknown = JSON.parse(await getChoicesJson(env.DB, shop.id));
+		const common = { id: expect.any(String), image: null, isKnown: false };
+		expect(choices).toEqual([
+			{ ...common, name: 'Curry "doux"', size: "", price: 500 },
+			{ ...common, name: "Kampot", size: "50 g", price: 685 },
+		]);
+	});
+
+	it("offers a whole catalogue at once", async () => {
+		const products = Array.from({ length: 100 }, (_, index) => ({ name: `P${index}`, price: 100 }));
+		for (let page = 0; page < 12; page += 1) {
+			await saveProducts(
+				env.DB,
+				shop.id,
+				products.map((product) => ({ ...product, size: `${page}` })),
+			);
+		}
+		const choices: unknown = JSON.parse(await getChoicesJson(env.DB, shop.id));
+		expect(choices).toHaveLength(1200);
 	});
 
 	it("does not have two shops with the same name", async () => {
