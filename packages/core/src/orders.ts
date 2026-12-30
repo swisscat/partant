@@ -317,6 +317,9 @@ async function plan(
 				.bind(order.shop.id, JSON.stringify([...wanted.keys()]))
 				.all<Pick<Line, "id" | "name" | "size" | "link" | "image" | "price">>();
 			requireThat(products.length === wanted.size, "product_unknown");
+			// The database returns them in any order: keep the one they were chosen in.
+			const place = new Map([...wanted.keys()].map((productId, index) => [productId, index]));
+			products.sort((one, other) => (place.get(one.id) ?? 0) - (place.get(other.id) ?? 0));
 			const lines = order.participants.find((other) => other.id === id)?.lines ?? [];
 			return [
 				...create,
