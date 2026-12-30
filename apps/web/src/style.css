@@ -769,3 +769,9 @@ legend {
 	height: 1.5rem;
 	margin: 0;
 }
+
+/* Buttons are orange in the dark theme, and this banner is always orange. */
+.new-version .button {
+	background: var(--dark);
+	color: #fff;
+}
