@@ -14,6 +14,7 @@ Work on a branch and open a pull request. Start with `docs/status.md`, and updat
 
 - `infra/`: OpenTofu. Owns D1, KV and R2.
 - `docs/spec.md`: what the app does. `docs/prototype/`: the clickable prototype, for reference only.
+- `docs/images/`: for the README and link previews. Only invented data.
 - `brand/`: logo and icons. `logo.svg` has no background and follows the light or dark theme. Phone icons need a filled square, so they are on white.
 
 - `apps/worker/`: the single Cloudflare Worker (API and MCP).

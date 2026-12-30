@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Done
 
@@ -24,6 +24,9 @@ Last updated: 2026-12-29
   Changes made at the same moment do not overwrite each other: see `orders.version`.
 - Claude, at `https://partant.swisscat.workers.dev/mcp`: the address and what it may do are in the app's settings.
 
+- poivre.ch: 1206 products with prices and pictures, imported by Claude on 2026-12-30. Importing again updates them.
+- Public repository, under the MIT licence.
+
 ## First admin, or no admin can log in
 
 1. On the phone, open `https://partant.swisscat.workers.dev/acces`, tap **Préparer un lien**, and copy the code. Keep the
@@ -40,8 +43,8 @@ Last updated: 2026-12-29
 
 ## Next
 
-1. Import poivre.ch again: its 1206 products (16 pages) were copied on 2026-12-30 without their pictures, before the
-   fix. Prices are updated at the same time.
+1. Make sure the nightly backup keeps running: GitHub stops scheduled workflows of public repositories after 60 days
+   without activity, and does not count that as a failure.
 2. Notifications.
 3. Leaving the group by oneself, and what happens to someone's orders when they leave.
 
