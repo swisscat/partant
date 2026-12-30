@@ -637,7 +637,7 @@ function createServer(db: D1Database, actor: Actor): McpServer {
 		{
 			title: "Import products from the website",
 			description:
-				"Copies a page of products from the shop's own feed, with sizes, prices and pictures. Works with WooCommerce shops such as poivre.ch. Import what the group may order rather than everything.",
+				"Copies a page of products from the shop's own feed, with sizes, prices and pictures. Works with WooCommerce shops. Import what the group may order rather than everything.",
 			inputSchema: importInput,
 			annotations: { ...change, openWorldHint: true },
 		},

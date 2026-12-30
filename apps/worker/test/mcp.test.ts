@@ -132,33 +132,31 @@ describe("connecting Claude", () => {
 	});
 });
 
-/** As poivre.ch sends them, with the fields we ask for. */
+/** As a WooCommerce shop sends them, with the fields we ask for. Everything is invented. */
 const feed = [
 	{
-		id: 38_465,
+		id: 101,
 		name: "Poivre noir Kampot",
 		variation: "Conditionnement: sachet 50 g",
-		sku: "PVNRKA20MG",
+		sku: "KAMPOT-50",
 		permalink:
-			"https://www.poivre.ch/shop/produit/kampot/?attribute_pa_conditionnement=sachet-50-g",
+			"https://epicerie.example/shop/produit/kampot/?attribute_pa_conditionnement=sachet-50-g",
 		is_in_stock: true,
 		prices: { price: "685", currency_code: "CHF", currency_minor_unit: 2 },
-		images: [
-			{ thumbnail: "https://www.poivre.ch/wp-content/uploads/2021/12/noirkampot-405x330.jpg" },
-		],
+		images: [{ thumbnail: "https://epicerie.example/images/kampot-405x330.jpg" }],
 	},
 	{
-		id: 43_118,
-		name: "Poivre &#38; Gentiane suisse, Anne-Sophie Pic",
-		variation: "Conditionnement: bocal 70 g",
+		id: 102,
+		name: "Fleurs &#38; Épices du chef",
+		variation: "Conditionnement: bocal 80 g",
 		sku: "",
-		permalink: "https://www.poivre.ch/shop/produit/gentiane/",
+		permalink: "https://epicerie.example/shop/produit/fleurs-epices/",
 		is_in_stock: false,
 		prices: { price: "2990", currency_code: "CHF", currency_minor_unit: 2 },
 		images: [{ thumbnail: "javascript:alert(1)" }],
 	},
 	{
-		id: 22_772,
+		id: 103,
 		name: "Sans prix",
 		prices: { price: "0", currency_code: "CHF", currency_minor_unit: 2 },
 	},
@@ -193,8 +191,8 @@ describe("ordering through Claude", () => {
 		await createPerson(CAMILLE, "Camille");
 		token = await connect();
 		shop = await saveShop(env.DB, {
-			name: "poivre.ch",
-			link: "https://www.poivre.ch",
+			name: "L’Épicerie",
+			link: "https://epicerie.example",
 			shipping: 950,
 			freeAbove: 10_000,
 			icon: "🌶️",
@@ -251,21 +249,20 @@ describe("ordering through Claude", () => {
 		const { result } = await use(token, "import_products", { shop_id: shop.id, search: "poivre" });
 		expect(result).toEqual({
 			saved_count: 2,
-			saved: [
-				"Poivre noir Kampot, sachet 50 g",
-				"Poivre & Gentiane suisse, Anne-Sophie Pic, bocal 70 g",
-			],
+			saved: ["Poivre noir Kampot, sachet 50 g", "Fleurs & Épices du chef, bocal 80 g"],
 			has_more_pages: false,
 		});
-		expect(calls.map(({ origin: from }) => from)).toEqual(Array(2).fill("https://www.poivre.ch"));
+		expect(calls.map(({ origin: from }) => from)).toEqual(
+			Array(2).fill("https://epicerie.example"),
+		);
 		expect(await getProducts(env.DB, shop.id)).toMatchObject([
-			{ name: "Poivre & Gentiane suisse, Anne-Sophie Pic", image: null, isAvailable: false },
+			{ name: "Fleurs & Épices du chef", image: null, isAvailable: false },
 			{
 				name: "Poivre noir Kampot",
 				size: "sachet 50 g",
 				price: 685,
 				isAvailable: true,
-				image: "https://www.poivre.ch/wp-content/uploads/2021/12/noirkampot-405x330.jpg",
+				image: "https://epicerie.example/images/kampot-405x330.jpg",
 			},
 		]);
 		const again = await use(token, "import_products", { shop_id: shop.id });
@@ -288,7 +285,7 @@ describe("ordering through Claude", () => {
 					name: "Kampot",
 					size: "50 g",
 					price: 6.85,
-					image: "https://www.poivre.ch/a.jpg",
+					image: "https://epicerie.example/a.jpg",
 				},
 			],
 		});
@@ -297,7 +294,7 @@ describe("ordering through Claude", () => {
 			"list_products",
 			{ shop_id: shop.id, search: "KAMPOT 50" },
 		);
-		expect(found.products).toMatchObject([{ chf: 6.85, image: "https://www.poivre.ch/a.jpg" }]);
+		expect(found.products).toMatchObject([{ chf: 6.85, image: "https://epicerie.example/a.jpg" }]);
 		const add = [
 			{ product_id: found.products[0]?.id, quantity: 2 },
 			{ new_product: { name: "Curry", price: 9.5 } },

@@ -253,7 +253,7 @@ export function readFeedItem(item: FeedItem): ProductValues | null {
 // "images.thumbnail" would be shorter, but WooCommerce then leaves the pictures out of a list.
 const FIELDS =
 	"id,name,variation,sku,permalink,is_in_stock,prices.price,prices.currency_code,prices.currency_minor_unit,images";
-/** What poivre.ch asks of robots, between two calls. */
+/** Some shops ask robots for this much between two calls. */
 const WAIT_MS = 10_000;
 const TIMEOUT_MS = 10_000;
 const SIZES_PER_PAGE = 80;
