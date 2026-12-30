@@ -6,7 +6,7 @@ import {
 	getIdeas,
 	getOrder,
 	getOrders,
-	getProducts,
+	getChoicesJson,
 	getShops,
 	MAX_KG,
 	MAX_LINES,
@@ -15,7 +15,7 @@ import {
 } from "@partant/core";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { badRequest, json, readBody } from "./http.ts";
+import { badRequest, json, jsonText, readBody } from "./http.ts";
 
 const MAX_AMOUNT = 10_000_000;
 /** Per change: each one is a query, out of 50 per request. */
@@ -136,7 +136,7 @@ export async function handleOrders(
 			return wanted.success ? json(await getOrder(env.DB, user.id, wanted.data)) : badRequest();
 		}
 		if (pathname === "/api/products") {
-			return wanted.success ? json(await getProducts(env.DB, wanted.data)) : badRequest();
+			return wanted.success ? jsonText(await getChoicesJson(env.DB, wanted.data)) : badRequest();
 		}
 		return null;
 	}

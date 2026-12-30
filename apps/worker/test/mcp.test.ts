@@ -170,13 +170,16 @@ async function use<T>(token: string, name: string, args: unknown = {}) {
 	return { isError, result };
 }
 
-/** Stands in for the shop. */
+/** Stands in for the shop. Like the real one, it leaves the pictures out of a list when asked for a part of them. */
 const answerWith = (...pages: Array<unknown>) => {
 	const calls: Array<URL> = [];
 	vi.stubGlobal("fetch", (url: URL) => {
 		calls.push(url);
 		const page = url.searchParams.get("type") === "variation" ? pages[0] : (pages[1] ?? []);
-		return Promise.resolve(Response.json(page));
+		const fields = url.searchParams.get("_fields")?.split(",") ?? [];
+		const hide = (key: string, value: unknown) =>
+			key === "images" && !fields.includes("images") ? undefined : value;
+		return Promise.resolve(new Response(JSON.stringify(page, hide)));
 	});
 	return calls;
 };
@@ -254,7 +257,13 @@ describe("ordering through Claude", () => {
 		expect(calls.map(({ origin: from }) => from)).toEqual(Array(2).fill("https://www.poivre.ch"));
 		expect(await getProducts(env.DB, shop.id)).toMatchObject([
 			{ name: "Poivre & Gentiane suisse, Anne-Sophie Pic", image: null, isAvailable: false },
-			{ name: "Poivre noir Kampot", size: "sachet 50 g", price: 685, isAvailable: true },
+			{
+				name: "Poivre noir Kampot",
+				size: "sachet 50 g",
+				price: 685,
+				isAvailable: true,
+				image: "https://www.poivre.ch/wp-content/uploads/2021/12/noirkampot-405x330.jpg",
+			},
 		]);
 		const again = await use(token, "import_products", { shop_id: shop.id });
 		expect(again).toMatchObject({ isError: true, result: { refused: /10 seconds/ } });

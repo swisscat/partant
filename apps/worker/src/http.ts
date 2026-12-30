@@ -24,6 +24,12 @@ export const json = (body: unknown, status = 200, cookie?: string): Response => 
 	return Response.json(body, { status, headers });
 };
 
+/** For JSON that is already text. */
+export const jsonText = (text: string): Response =>
+	new Response(text, {
+		headers: { "cache-control": "no-store", "content-type": "application/json" },
+	});
+
 /** Returns null when the body is too long or does not match. */
 export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T | null> {
 	if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_LENGTH) {

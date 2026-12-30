@@ -35,13 +35,13 @@ Last updated: 2026-12-29
 ## To check
 
 - On a real iPhone and a real Android phone: installing, a new version, joining, logging in again, and the link opened from WhatsApp.
-- That poivre.ch answers the Worker, with `import_products`. If it refuses, Claude reads the site and uses
-  `save_products`.
+- Pictures of the shop on a real phone.
 - CPU time of login and of Claude's calls in production, against the 10 ms limit of the free plan.
 
 ## Next
 
-1. Fill poivre.ch with Claude.
+1. Import poivre.ch again: its 1206 products (16 pages) were copied on 2026-12-30 without their pictures, before the
+   fix. Prices are updated at the same time.
 2. Notifications.
 3. Leaving the group by oneself, and what happens to someone's orders when they leave.
 

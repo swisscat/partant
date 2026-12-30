@@ -27,5 +27,6 @@
 	},
 	"devDependencies": {
 		"vite-plus": "1.10.0"
-	}
+	},
+	"license": "MIT"
 }

@@ -9,3 +9,5 @@ costs are split. In French, installed on the phone as a web app, and usable thro
 - Current state and next steps: [docs/status.md](docs/status.md)
 - Infrastructure and secrets: [infra/README.md](infra/README.md)
 - Working rules: [CLAUDE.md](CLAUDE.md)
+
+Licence: [MIT](LICENSE).

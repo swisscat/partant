@@ -70,7 +70,7 @@ async function loadOrders(
 				   coalesce(u.display_name, p.guest_name) AS name, p.min_kg AS minKg, p.max_kg AS maxKg, p.kg,
 				   p.payment, p.is_collected AS isCollected
 				 FROM participants p LEFT JOIN users u ON u.id = p.user_id
-				 WHERE p.order_id IN (${chosen}) ORDER BY p.created_at, p.id`,
+				 WHERE p.order_id IN (${chosen}) ORDER BY p.created_at, p.rowid`,
 			)
 			.bind(...values),
 		db
@@ -78,7 +78,7 @@ async function loadOrders(
 				`SELECT l.id, l.participant_id AS participantId, l.product_id AS productId, l.name, l.size, l.link,
 				   l.image, l.price, l.quantity, l.is_missing AS isMissing
 				 FROM lines l JOIN participants p ON p.id = l.participant_id
-				 WHERE p.order_id IN (${chosen}) ORDER BY l.created_at, l.id`,
+				 WHERE p.order_id IN (${chosen}) ORDER BY l.created_at, l.rowid`,
 			)
 			.bind(...values),
 	]);
@@ -317,6 +317,9 @@ async function plan(
 				.bind(order.shop.id, JSON.stringify([...wanted.keys()]))
 				.all<Pick<Line, "id" | "name" | "size" | "link" | "image" | "price">>();
 			requireThat(products.length === wanted.size, "product_unknown");
+			// The database returns them in any order: keep the one they were chosen in.
+			const place = new Map([...wanted.keys()].map((productId, index) => [productId, index]));
+			products.sort((one, other) => (place.get(one.id) ?? 0) - (place.get(other.id) ?? 0));
 			const lines = order.participants.find((other) => other.id === id)?.lines ?? [];
 			return [
 				...create,

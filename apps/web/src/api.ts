@@ -1,4 +1,4 @@
-import type { Idea, Order, Product, Shop, Split } from "@partant/core/order-math";
+import type { Choice, Idea, Order, Shop, Split } from "@partant/core/order-math";
 import { askPasskey, createPasskey } from "./passkeys.ts";
 
 export interface User {
@@ -164,7 +164,7 @@ export const changeOrder = (id: string, change: Change) =>
 export const deleteOrder = (id: string) => post("/api/orders/delete", { id });
 export const changeIdeas = (change: IdeaChange) => post<Array<Idea>>("/api/ideas", change);
 export const saveShop = (shop: ShopValues) => post<Shop>("/api/shops", shop);
-export const getProducts = (shopId: string) => call<Array<Product>>(`/api/products?id=${shopId}`);
+export const getProducts = (shopId: string) => call<Array<Choice>>(`/api/products?id=${shopId}`);
 
 export const getConnection = (query: string) =>
 	post<{ user: User; redirectHost: string }>("/api/oauth/details", { query });
