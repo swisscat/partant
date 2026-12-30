@@ -1,6 +1,7 @@
 import type { Order, Participant, Shop } from "@partant/core/order-math";
-import { fillBoxes, francs, shareCosts } from "@partant/core/order-math";
+import { fillBoxes, francs, missingAmount, shareCosts } from "@partant/core/order-math";
 import { useState } from "preact/hooks";
+import { showRound } from "./format.ts";
 
 const COLORS = [
 	"#ff9a3d",
@@ -82,17 +83,24 @@ function Boxes({ order }: { order: Order }) {
 	);
 }
 
-function Basket({ order }: { order: Order }) {
-	const { goods, spent, shipping } = shareCosts(order);
-	const goal = order.freeAbove;
-	const length = Math.max(goal ?? 0, goods, 1);
-	let text = `${francs(goods)} CHF d’achats`;
-	if (goal !== null && order.stage === "open") {
-		text =
-			goods > 0 && shipping === 0
-				? `${francs(goods)} CHF : livraison offerte`
-				: `${francs(goods)} sur ${francs(goal)} CHF. Encore ${francs(goal - goods + 5)} pour la livraison offerte.`;
+/** How far a basket is from what it needs. */
+export function sayProgress(order: Order): string {
+	const { goods, shipping } = shareCosts(order);
+	if (order.freeAbove === null || order.stage !== "open") {
+		return `${francs(goods)} CHF d’achats`;
 	}
+	const missing = missingAmount(order);
+	if (missing > 0) {
+		return `${francs(goods)} sur ${showRound(order.freeAbove)} CHF. Encore ${francs(missing)} pour atteindre le minimum.`;
+	}
+	return shipping > 0
+		? `${francs(goods)} CHF. Encore ${francs(order.freeAbove + 5 - goods)} pour éviter les frais de livraison.`
+		: `${francs(goods)} CHF d’achats`;
+}
+
+function Basket({ order }: { order: Order }) {
+	const { goods, spent } = shareCosts(order);
+	const length = Math.max(order.freeAbove ?? 0, goods, 1);
 	return (
 		<div class="crate">
 			<div class="bar" aria-hidden="true">
@@ -108,7 +116,7 @@ function Basket({ order }: { order: Order }) {
 					</i>
 				))}
 			</div>
-			<p>{text}</p>
+			<p>{sayProgress(order)}</p>
 		</div>
 	);
 }

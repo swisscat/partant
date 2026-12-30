@@ -206,6 +206,7 @@ describe("ordering through Claude", () => {
 			shop_id: shop.id,
 			deadline: "2099-07-01T20:00",
 			pickup: "Chez Léa",
+			allow_below_minimum: true,
 		});
 		order = result.id;
 	});

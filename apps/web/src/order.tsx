@@ -6,6 +6,7 @@ import {
 	francs,
 	isSettled,
 	isStarter,
+	missingAmount,
 	shareCosts,
 	shoppingList,
 } from "@partant/core/order-math";
@@ -16,7 +17,7 @@ import { amountOf, fromField, showTime, toField } from "./format.ts";
 import { linkTo, STAGES } from "./home.tsx";
 import { Picker } from "./picker.tsx";
 import { ActionButton, ActionForm, ConfirmButton, Field, Page, shareText, useNow } from "./ui.tsx";
-import { Dot, Picture, Progress, ShopIcon } from "./visual.tsx";
+import { Dot, Picture, Progress, sayProgress, ShopIcon } from "./visual.tsx";
 
 interface Props {
 	order: Order;
@@ -335,13 +336,17 @@ function People(props: Props) {
 			<dl class="total">
 				<dt>Achats</dt>
 				<dd>{francs(goods)}</dd>
-				<dt>
-					Livraison{" "}
-					<span class="muted">
-						({order.split === "equal" ? "parts égales" : "selon les achats"})
-					</span>
-				</dt>
-				<dd>{francs(shipping)}</dd>
+				{shipping > 0 && (
+					<>
+						<dt>
+							Livraison{" "}
+							<span class="muted">
+								({order.split === "equal" ? "parts égales" : "selon les achats"})
+							</span>
+						</dt>
+						<dd>{francs(shipping)}</dd>
+					</>
+				)}
 				<dt>
 					<b>Total, CHF</b>
 				</dt>
@@ -365,6 +370,16 @@ function Prices({ order, change }: Props) {
 	);
 	const [boxPrice, setBoxPrice] = useState(francs(order.boxPrice ?? 0));
 	const [shipping, setShipping] = useState(francs(shareCosts(order).shipping));
+	const hadShipping = shareCosts(order).shipping > 0;
+	const shippingField = (
+		<Field
+			id="real-shipping"
+			label="Livraison payée, CHF"
+			inputMode="decimal"
+			value={shipping}
+			onChange={setShipping}
+		/>
+	);
 	const [twint, setTwint] = useState("");
 	const save = () =>
 		change({
@@ -428,13 +443,14 @@ function Prices({ order, change }: Props) {
 						/>
 					</div>
 				))}
-				<Field
-					id="real-shipping"
-					label="Livraison payée, CHF"
-					inputMode="decimal"
-					value={shipping}
-					onChange={setShipping}
-				/>
+				{hadShipping ? (
+					shippingField
+				) : (
+					<details>
+						<summary>Ajouter des frais de livraison</summary>
+						{shippingField}
+					</details>
+				)}
 			</ActionForm>
 			{!order.twint && (
 				<Field
@@ -469,14 +485,14 @@ function Prices({ order, change }: Props) {
 /** What to paste in the group chat. */
 function messageFor(order: Order): string {
 	const link = `${location.origin}/${linkTo(order)}`;
-	const { goods, owed } = shareCosts(order);
+	const { owed } = shareCosts(order);
 	if (order.stage === "open") {
 		const fill = order.kind === "box" ? fillBoxes(order) : null;
 		let missing = "";
 		if (fill) {
 			missing = fill.isFull ? "La caisse est complète." : `Il manque ${fill.missing} kg.`;
-		} else if (order.freeAbove !== null && goods <= order.freeAbove) {
-			missing = `Encore ${francs(order.freeAbove - goods + 5)} CHF pour la livraison offerte.`;
+		} else if (order.freeAbove !== null) {
+			missing = sayProgress(order);
 		}
 		return [
 			`${order.title} : qui est partant ?`,
@@ -599,10 +615,12 @@ function ShoppingList({ order }: { order: Order }) {
 }
 
 function OpenOrder({ order, userId, now, change }: Props) {
-	const { goods, shipping } = shareCosts(order);
+	const { title, deadline, pickup } = order;
+	const { goods } = shareCosts(order);
+	const missing = missingAmount(order);
 	const fill = order.kind === "box" ? fillBoxes(order) : null;
 	const mine = findMine(order, userId);
-	const isReady = goods > 0 && (!fill || fill.isFull);
+	const isReady = goods > 0 && missing === 0 && (!fill || fill.isFull);
 	const rest = (mine?.maxKg ?? 0) + (fill?.missing ?? 0);
 	return (
 		<>
@@ -620,11 +638,17 @@ function OpenOrder({ order, userId, now, change }: Props) {
 					)}
 				</>
 			)}
-			{!fill && goods > 0 && shipping > 0 && order.freeAbove !== null && (
-				<p>
-					Jusqu’à {francs(order.freeAbove)} CHF, la livraison ({francs(order.shipping)} CHF) est
-					partagée.
-				</p>
+			{missing > 0 && goods > 0 && (
+				<>
+					<p>La commande pourra partir dès que le minimum est atteint.</p>
+					<ConfirmButton
+						question={`La livraison, ${francs(order.shipping)} CHF, sera partagée entre tous.`}
+						yes="Oui, commander quand même"
+						action={() => change({ type: "edit", title, deadline, pickup, allowsBelow: true })}
+					>
+						Commander sans le minimum
+					</ConfirmButton>
+				</>
 			)}
 			{isReady && (
 				<ConfirmButton

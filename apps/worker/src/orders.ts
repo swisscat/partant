@@ -57,6 +57,7 @@ const shopValues = {
 export const orderValues = {
 	title: line(60),
 	pickup: z.string().trim().max(100).default(""),
+	allowsBelow: z.boolean().optional(),
 };
 const startBody = z.object({
 	...orderValues,

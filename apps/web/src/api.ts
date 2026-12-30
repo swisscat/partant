@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
 	not_starter: "Seule la personne qui a lancé la commande peut faire cela.",
 	not_yours: "Cela appartient à quelqu’un d’autre.",
 	not_now: "Ce n’est pas possible à cette étape.",
+	below_minimum: "Le minimum n’est pas atteint.",
 	not_full: "La caisse n’est pas complète.",
 	nobody_in: "Personne ne participe encore.",
 	not_settled: "Il reste des paiements ou des retraits.",
@@ -126,7 +127,7 @@ export type Change =
 	| { type: "add"; items: Array<{ item: Item; quantity: number }>; guest?: string }
 	| { type: "quantity"; lines: Array<{ id: string; quantity: number }> }
 	| { type: "remove"; participantId: string }
-	| { type: "edit"; title: string; deadline: number; pickup: string }
+	| { type: "edit"; title: string; deadline: number; pickup: string; allowsBelow?: boolean }
 	| { type: "close"; version: number }
 	| {
 			type: "prices";
@@ -143,6 +144,7 @@ export interface NewOrder {
 	shopId: string;
 	deadline: number;
 	pickup: string;
+	allowsBelow: boolean;
 }
 
 export type ShopValues = Omit<Shop, "id" | "products"> & { id?: string };

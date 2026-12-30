@@ -1,7 +1,8 @@
 import type { Idea, Order, Shop } from "@partant/core/order-math";
+import { francs } from "@partant/core/order-math";
 import { useState } from "preact/hooks";
 import { changeIdeas, startOrder } from "./api.ts";
-import { eveningIn, fromField, showTerms, toField } from "./format.ts";
+import { eveningIn, fromField, showTerms, showTime, toField } from "./format.ts";
 import { ActionForm, Field, Page } from "./ui.tsx";
 import { ShopIcon } from "./visual.tsx";
 
@@ -18,6 +19,7 @@ export function NewOrder(props: {
 	const [title, setTitle] = useState(idea?.text.slice(0, 60) ?? "");
 	const [deadline, setDeadline] = useState(toField(eveningIn(7)));
 	const [pickup, setPickup] = useState("");
+	const [allowsBelow, setAllowsBelow] = useState(false);
 	const shop = shops.find(({ id }) => id === shopId) ?? shops[0];
 
 	if (!shop) {
@@ -46,6 +48,7 @@ export function NewOrder(props: {
 						shopId: shop.id,
 						deadline: fromField(deadline),
 						pickup,
+						allowsBelow,
 					});
 					if (idea) {
 						await changeIdeas({ type: "remove", id: idea.id }).catch(() => null);
@@ -74,17 +77,18 @@ export function NewOrder(props: {
 					))}
 					<a href="#lieu-nouveau">Ajouter un lieu</a>
 				</fieldset>
-				<Field
-					id="deadline"
-					label="Jusqu’à quand ?"
-					type="datetime-local"
-					value={deadline}
-					onChange={setDeadline}
-					required
-				/>
+				<p class="muted">Ouverte jusqu’au {showTime(fromField(deadline) || eveningIn(7))}</p>
 				<details>
 					<summary>Plus d’options</summary>
 					<div class="stack">
+						<Field
+							id="deadline"
+							label="Jusqu’à quand ?"
+							type="datetime-local"
+							value={deadline}
+							onChange={setDeadline}
+							required
+						/>
 						<Field
 							id="title"
 							label="Nom de la commande"
@@ -101,6 +105,23 @@ export function NewOrder(props: {
 							maxLength={100}
 							placeholder="Chez moi, en soirée"
 						/>
+						{!shop.box && shop.freeAbove !== null && (
+							<label class="check">
+								<input
+									type="checkbox"
+									checked={allowsBelow}
+									onChange={(event) => {
+										setAllowsBelow(event.currentTarget.checked);
+									}}
+								/>
+								<span>
+									Commander même sous le minimum
+									<span class="muted">
+										La livraison, {francs(shop.shipping)} CHF, serait alors partagée
+									</span>
+								</span>
+							</label>
+						)}
 					</div>
 				</details>
 			</ActionForm>

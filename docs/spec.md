@@ -5,7 +5,7 @@
 Anyone in the group can start one, and is then responsible for it: buying, paying upfront, receiving, sharing
 out. Two kinds:
 
-- **Free basket** (poivre.ch): everyone picks items. Free shipping is a goal, not a condition.
+- **Free basket** (poivre.ch): everyone picks items. Free shipping is the shop's minimum, unless the starter allows less.
 - **Shared box** (20 kg of oranges): each person gives a quantity and a maximum. Only whole boxes are ordered,
   and the missing kilos go to those who accept more.
 
@@ -14,7 +14,10 @@ due once the starter has entered the final prices, paid directly by TWINT, and c
 
 What stays the same belongs to the order location ("lieu de commande"): name, picture, shipping, free or shared, and
 whether one picks items or shares a crate, with its size and price. An order copies it when it starts. Starting one only
-asks for the place and the deadline. Its name and the pickup are optional.
+asks for the place. The deadline (a week by default), name and pickup are under more options.
+
+People see one number: the minimum, above which shipping is free. An order cannot be placed below it, so no shipping cost
+shows. The starter can allow it, when starting or later: the shipping then shows, and everyone shares it.
 
 The TWINT number belongs to each person, in their settings, and is asked for only when they first ask to be paid. It
 shows only to people who take part, once payment is asked.
