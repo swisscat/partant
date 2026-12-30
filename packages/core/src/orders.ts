@@ -1,7 +1,15 @@
 import type { User } from "./auth.ts";
 import { AppError } from "./errors.ts";
 import type { Idea, Kind, Line, Order, Participant, Payment, Split, Stage } from "./order-math.ts";
-import { canJoin, fillBoxes, findMine, isSettled, isStarter, shareCosts } from "./order-math.ts";
+import {
+	canJoin,
+	fillBoxes,
+	findMine,
+	isSettled,
+	isStarter,
+	missingAmount,
+	shareCosts,
+} from "./order-math.ts";
 import type { ProductValues } from "./shops.ts";
 import { saveProducts } from "./shops.ts";
 
@@ -34,6 +42,7 @@ interface OrderRow {
 	twint: string | null;
 	shipping: number;
 	freeAbove: number | null;
+	allowsBelow: number;
 	split: Split;
 	boxKg: number | null;
 	boxPrice: number | null;
@@ -60,7 +69,7 @@ async function loadOrders(
 				`SELECT o.id, o.kind, o.title, o.shop_id AS shopId, s.name AS shopName, s.link AS shopLink,
 				   s.icon AS shopIcon,
 				   o.starter_id AS starterId, u.display_name AS starterName, o.deadline, o.pickup, u.twint, o.shipping,
-				   o.free_above AS freeAbove, o.split, o.box_kg AS boxKg, o.box_price AS boxPrice, o.stage,
+				   o.free_above AS freeAbove, o.allows_below AS allowsBelow, o.split, o.box_kg AS boxKg, o.box_price AS boxPrice, o.stage,
 				   o.is_payment_asked AS isPaymentAsked, o.version
 				 FROM orders o JOIN shops s ON s.id = o.shop_id LEFT JOIN users u ON u.id = o.starter_id
 				 WHERE o.id IN (${chosen}) ORDER BY o.deadline, o.created_at`,
@@ -113,6 +122,7 @@ async function loadOrders(
 				starter: { id: starterId, name: starterName ?? "Ancien membre" },
 				twint: starterId === userId || (isInside && row.isPaymentAsked === 1) ? twint : null,
 				isPaymentAsked: row.isPaymentAsked === 1,
+				allowsBelow: row.allowsBelow === 1,
 				participants,
 			};
 		},
@@ -144,13 +154,14 @@ export interface OrderValues {
 	deadline: number;
 	/** May be empty: they can agree on it later. */
 	pickup: string;
+	allowsBelow?: boolean | undefined;
 }
 
 /** Takes the shipping, and the box to share if any, from the shop. */
 export async function startOrder(
 	db: D1Database,
 	{ user, via }: Actor,
-	{ title, shopId, deadline, pickup }: OrderValues,
+	{ title, shopId, deadline, pickup, allowsBelow = false }: OrderValues,
 ): Promise<Order> {
 	const now = Date.now();
 	if (deadline <= now) {
@@ -160,12 +171,12 @@ export async function startOrder(
 	const { meta } = await db
 		.prepare(
 			`INSERT INTO orders (id, kind, title, shop_id, starter_id, deadline, pickup, twint, shipping, free_above,
-			   split, box_kg, box_price, created_at, updated_at, updated_via)
+			   allows_below, split, box_kg, box_price, created_at, updated_at, updated_via)
 			 SELECT ?1, iif(box_kg IS NULL, 'basket', 'box'), ?2, id, ?4, ?5, ?6, '', shipping,
-			   iif(box_kg IS NULL, free_above, NULL), split, box_kg, box_price, ?7, ?7, ?8 FROM shops WHERE id = ?3
+			   iif(box_kg IS NULL, free_above, NULL), ?9, split, box_kg, box_price, ?7, ?7, ?8 FROM shops WHERE id = ?3
 			   AND (SELECT count(*) FROM orders WHERE stage IN ('open', 'ordered', 'ready')) < ${MAX_ACTIVE_ORDERS}`,
 		)
-		.bind(id, title, shopId, user.id, deadline, pickup, now, via)
+		.bind(id, title, shopId, user.id, deadline, pickup, now, via, allowsBelow ? 1 : 0)
 		.run();
 	if (!meta.changes) {
 		const shop = await db.prepare("SELECT 1 FROM shops WHERE id = ?").bind(shopId).first();
@@ -189,7 +200,13 @@ export type OrderChange =
 	| { type: "quantity"; lines: Array<{ id: string; quantity: number }> }
 	/** Leaves, or takes someone out. */
 	| { type: "remove"; participantId: string }
-	| { type: "edit"; title: string; deadline: number; pickup: string }
+	| {
+			type: "edit";
+			title: string;
+			deadline: number;
+			pickup: string;
+			allowsBelow?: boolean | undefined;
+	  }
 	/** Placed in the shop. The version is the one the starter saw. */
 	| { type: "close"; version: number }
 	/** What was really paid. */
@@ -392,7 +409,13 @@ async function plan(
 			requireThat(!isMoved || order.stage === "open", "not_now");
 			requireThat(!isMoved || change.deadline > now, "deadline_past");
 			return [
-				set("title = ?, deadline = ?, pickup = ?", change.title, change.deadline, change.pickup),
+				set(
+					"title = ?, deadline = ?, pickup = ?, allows_below = ?",
+					change.title,
+					change.deadline,
+					change.pickup,
+					(change.allowsBelow ?? order.allowsBelow) ? 1 : 0,
+				),
 			];
 		}
 		case "close": {
@@ -400,6 +423,7 @@ async function plan(
 			requireThat(order.version === change.version, "order_changed");
 			requireThat(shareCosts(order).goods > 0, "nobody_in");
 			if (order.kind === "basket") {
+				requireThat(missingAmount(order) === 0, "below_minimum");
 				return [set("stage = 'ordered'")];
 			}
 			const { isFull, kg } = fillBoxes(order);

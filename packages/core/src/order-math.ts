@@ -43,7 +43,10 @@ export interface Order {
 	/** Only for the people in the order. */
 	twint: string | null;
 	shipping: number;
+	/** Shipping is free above it. People see it as a minimum. */
 	freeAbove: number | null;
+	/** The starter accepts to order for less: everyone then shares the shipping. */
+	allowsBelow: boolean;
 	split: Split;
 	boxKg: number | null;
 	boxPrice: number | null;
@@ -160,7 +163,9 @@ export function shareCosts(order: Order): Shares {
 		}
 	}
 	const goods = Math.round([...spent.values()].reduce((sum, amount) => sum + amount, 0));
-	const isFree = goods === 0 || (order.freeAbove !== null && goods > order.freeAbove);
+	// Without the starter's agreement it is never ordered below the minimum, so nobody would pay shipping.
+	const isFree =
+		goods === 0 || (order.freeAbove !== null && (!order.allowsBelow || goods > order.freeAbove));
 	const shipping = isFree ? 0 : order.shipping;
 	const owed = new Map<string, number>();
 	for (const [id, amount] of spent) {
@@ -183,6 +188,15 @@ export function shareCosts(order: Order): Shares {
 		owed.set(starter.id, total - others);
 	}
 	return { goods, shipping, total, owed, spent };
+}
+
+/** What must still be added before the order can be placed, or 0. */
+export function missingAmount(order: Order): number {
+	if (order.freeAbove === null || order.allowsBelow) {
+		return 0;
+	}
+	// The shop ships for free strictly above it, and prices go by 5 centimes.
+	return Math.max(0, order.freeAbove + 5 - shareCosts(order).goods);
 }
 
 /** What to put in the shop's basket: the same product is counted once. */

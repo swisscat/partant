@@ -9,6 +9,7 @@ import {
 	getOrders,
 	getChoicesJson,
 	getProducts,
+	missingAmount,
 	removeMember,
 	saveProducts,
 	saveShop,
@@ -59,13 +60,15 @@ const refusal = (work: Promise<unknown>) =>
 		(error: unknown) => (error instanceof AppError ? error.code : String(error)),
 	);
 
-const start = async (name: string, box: Shop["box"] = null) => {
+/** Allows less than the minimum, unless told otherwise. */
+const start = async (name: string, box: Shop["box"] = null, allowsBelow = true) => {
 	await saveShop(env.DB, { ...SHOP, box, shipping: box ? 900 : 950 }, shop.id);
 	return startOrder(env.DB, as(name), {
 		title: "Test",
 		shopId: shop.id,
 		deadline: Date.now() + DAY,
 		pickup: "Chez moi",
+		allowsBelow,
 	});
 };
 
@@ -152,6 +155,23 @@ describe("a free basket", () => {
 		expect(shareCosts(latest)).toMatchObject({ goods: 10_000, shipping: 950, total: 10_950 });
 		latest = await add("Marc", order, "Curry", 5);
 		expect(shareCosts(latest)).toMatchObject({ goods: 10_005, shipping: 0 });
+	});
+
+	it("is not ordered below the minimum, and shows no shipping, unless the starter allows it", async () => {
+		const order = await start("Camille", null, false);
+		let latest = await add("Léa", order, "Kampot", 10_000);
+		expect(shareCosts(latest)).toMatchObject({ shipping: 0, total: 10_000 });
+		expect(missingAmount(latest)).toBe(5);
+		const close = (version: number) => change("Camille", order, { type: "close", version });
+		expect(await refusal(close(latest.version))).toBe("below_minimum");
+		const { title, deadline, pickup } = latest;
+		const edit = { type: "edit", title, deadline, pickup } as const;
+		latest = await change("Camille", order, { ...edit, allowsBelow: true });
+		expect(missingAmount(latest)).toBe(0);
+		expect(shareCosts(latest)).toMatchObject({ shipping: 950, total: 10_950 });
+		// Changing something else keeps the choice.
+		latest = await change("Camille", order, edit);
+		expect((await close(latest.version)).stage).toBe("ordered");
 	});
 
 	it("splits shipping, rounds to 5 centimes, and always adds up to the total", async () => {

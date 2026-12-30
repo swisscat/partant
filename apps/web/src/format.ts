@@ -38,13 +38,17 @@ export function amountOf(text: string): number {
 	return amount;
 }
 
-/** What ordering there costs besides the items, or for a whole box. */
+/** 100 rather than 100.00. */
+export const showRound = (amount: number): string =>
+	amount % 100 === 0 ? String(amount / 100) : francs(amount);
+
+/** The one thing to know before ordering there. */
 export function showTerms({ box, shipping, freeAbove }: Shop): string {
-	const delivery = shipping === 0 ? "Sans frais de livraison" : `Livraison ${francs(shipping)} CHF`;
 	if (box) {
-		return `Caisse de ${box.kg} kg à ${francs(box.price)} CHF. ${delivery}`;
+		return `Caisse de ${box.kg} kg à ${francs(box.price)} CHF`;
 	}
-	return freeAbove === null || shipping === 0
-		? delivery
-		: `${delivery}, offerte au-dessus de ${francs(freeAbove)}`;
+	if (freeAbove !== null) {
+		return `Minimum ${showRound(freeAbove)} CHF`;
+	}
+	return shipping > 0 ? `Livraison ${francs(shipping)} CHF` : "Sans minimum";
 }

@@ -114,29 +114,27 @@ export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<
 					/>
 				</div>
 			)}
-			<div class="two">
+			{!isBox && (
 				<Field
-					id="shipping"
-					label="Livraison, CHF"
+					id="free"
+					label="Minimum de commande, CHF"
 					inputMode="decimal"
-					value={shipping}
-					onChange={setShipping}
-					placeholder="0"
+					value={freeAbove}
+					onChange={setFreeAbove}
+					placeholder="aucun"
 				/>
-				{!isBox && (
-					<Field
-						id="free"
-						label="Offerte au-dessus de"
-						inputMode="decimal"
-						value={freeAbove}
-						onChange={setFreeAbove}
-						placeholder="jamais"
-					/>
-				)}
-			</div>
+			)}
 			<details>
 				<summary>Plus d’options</summary>
 				<div class="stack">
+					<Field
+						id="shipping"
+						label={isBox || !freeAbove.trim() ? "Livraison, CHF" : "Livraison sous le minimum, CHF"}
+						inputMode="decimal"
+						value={shipping}
+						onChange={setShipping}
+						placeholder="0"
+					/>
 					<Field
 						id="shop-link"
 						label="Site"

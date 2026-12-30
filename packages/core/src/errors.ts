@@ -14,6 +14,7 @@ export type ErrorCode =
 	| "not_yours"
 	| "not_now"
 	| "not_full"
+	| "below_minimum"
 	| "nobody_in"
 	| "not_settled"
 	| "twint_missing"

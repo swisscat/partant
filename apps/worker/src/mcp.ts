@@ -5,6 +5,7 @@ import {
 	changeOrder,
 	fillBoxes,
 	findMine,
+	missingAmount,
 	getIdeas,
 	getOrder,
 	getOrders,
@@ -69,7 +70,14 @@ const startInput = once(
 		deadline: z
 			.string()
 			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-			.describe("Until when people can join, Swiss time: 2027-01-15T20:00"),
+			.optional()
+			.describe("Until when people can join, Swiss time: 2027-01-15T20:00. In a week by default"),
+		allow_below_minimum: z
+			.boolean()
+			.optional()
+			.describe(
+				"Order even below the shop's minimum, and share the shipping. Only if the person asks",
+			),
 		pickup: orderValues.pickup.describe(
 			"Where and when people collect their share, in French. Only if the person said it",
 		),
@@ -121,7 +129,11 @@ const saveShopInput = once(
 		name: line(60),
 		website: link.nullable().describe("https address of its home page, or null"),
 		shipping: chf.describe("Usual shipping cost in CHF"),
-		free_above: chf.nullable().describe("In CHF: shipping is free above it. Null if never"),
+		free_above: chf
+			.nullable()
+			.describe(
+				"In CHF: shipping is free above it. The app shows it as the minimum. Null if never",
+			),
 		icon: icon
 			.nullable()
 			.optional()
@@ -242,7 +254,9 @@ function summary(order: Order, user: User) {
 		goods_chf: inFrancs(goods),
 		shipping_chf: inFrancs(shipping),
 		total_chf: inFrancs(total),
-		free_shipping_above_chf: order.freeAbove === null ? null : inFrancs(order.freeAbove),
+		minimum_chf: order.freeAbove === null ? null : inFrancs(order.freeAbove),
+		missing_for_minimum_chf: inFrancs(missingAmount(order)),
+		may_be_ordered_below_minimum: order.allowsBelow,
 		box: fill && {
 			kg_per_box: order.boxKg,
 			chf_per_box: inFrancs(order.boxPrice ?? 0),
@@ -307,11 +321,14 @@ const describeProduct = ({
 	available: isAvailable,
 });
 
+/** The same evening, a week later. */
+const inAWeek = (): string => `${swissTime.format(Date.now() + 7 * 86_400_000).slice(0, 10)}T20:00`;
+
 const describeShop = ({ link: website, shipping, freeAbove, box, ...shop }: Shop) => ({
 	...shop,
 	website,
 	shipping_chf: inFrancs(shipping),
-	free_shipping_above_chf: freeAbove === null ? null : inFrancs(freeAbove),
+	minimum_chf: freeAbove === null ? null : inFrancs(freeAbove),
 	box: box && { kg: box.kg, chf: inFrancs(box.price) },
 });
 
@@ -419,13 +436,14 @@ function createServer(db: D1Database, actor: Actor): McpServer {
 			inputSchema: startInput,
 			annotations: addition,
 		},
-		({ title, shop_id: shop, deadline, pickup }) =>
+		({ title, shop_id: shop, deadline, pickup, allow_below_minimum: allowsBelow }) =>
 			answer(async () => {
 				const order = await startOrder(db, actor, {
 					title: title ?? (await getShop(db, shop)).name,
 					shopId: shop,
-					deadline: fromSwissTime(deadline),
+					deadline: fromSwissTime(deadline ?? inAWeek()),
 					pickup,
+					allowsBelow,
 				});
 				return summary(order, user);
 			}),
