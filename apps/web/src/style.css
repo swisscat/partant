@@ -11,7 +11,6 @@
 	--on-button: light-dark(#fff, #2b1030);
 	--error: light-dark(#a3201b, #ffb0a6);
 	font: 17px/1.5 system-ui;
-	background: var(--page);
 	color: var(--text);
 }
 
@@ -31,6 +30,17 @@ ul {
 	max-width: 36rem;
 	margin: auto;
 	padding-inline: 1rem;
+}
+
+/* iPhones colour the strip behind the time like the page's background, and ignore theme-color. */
+html,
+body {
+	background: var(--orange);
+}
+
+#app {
+	min-height: 100vh;
+	background: var(--page);
 }
 
 header {
@@ -187,7 +197,7 @@ details .stack {
 	z-index: 2;
 	top: 0;
 	padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
-	background: var(--page);
+	background: var(--orange);
 }
 
 .top {
