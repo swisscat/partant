@@ -26,11 +26,12 @@ interface OrderRow {
 	shopId: string;
 	shopName: string;
 	shopLink: string | null;
+	shopIcon: string | null;
 	starterId: string | null;
 	starterName: string | null;
 	deadline: number;
 	pickup: string;
-	twint: string;
+	twint: string | null;
 	shipping: number;
 	freeAbove: number | null;
 	split: Split;
@@ -57,7 +58,8 @@ async function loadOrders(
 		db
 			.prepare(
 				`SELECT o.id, o.kind, o.title, o.shop_id AS shopId, s.name AS shopName, s.link AS shopLink,
-				   o.starter_id AS starterId, u.display_name AS starterName, o.deadline, o.pickup, o.twint, o.shipping,
+				   s.icon AS shopIcon,
+				   o.starter_id AS starterId, u.display_name AS starterName, o.deadline, o.pickup, u.twint, o.shipping,
 				   o.free_above AS freeAbove, o.split, o.box_kg AS boxKg, o.box_price AS boxPrice, o.stage,
 				   o.is_payment_asked AS isPaymentAsked, o.version
 				 FROM orders o JOIN shops s ON s.id = o.shop_id LEFT JOIN users u ON u.id = o.starter_id
@@ -91,7 +93,7 @@ async function loadOrders(
 		(row) => row.orderId,
 	);
 	return ((orders?.results ?? []) as Array<OrderRow>).map(
-		({ shopId, shopName, shopLink, starterId, starterName, twint, ...row }) => {
+		({ shopId, shopName, shopLink, shopIcon, starterId, starterName, twint, ...row }) => {
 			const participants = (peopleOf.get(row.id) ?? []).map(({ orderId: _, ...person }) => ({
 				...person,
 				isGuest: person.userId === null,
@@ -101,15 +103,15 @@ async function loadOrders(
 					isMissing: line.isMissing === 1,
 				})),
 			}));
-			// The TWINT number is a phone number: only for those who need it.
+			// The TWINT number is a phone number: only for those who need it, once they do.
 			const isInside =
 				starterId === userId ||
 				participants.some((person) => person.userId === userId || person.addedBy === userId);
 			return {
 				...row,
-				shop: { id: shopId, name: shopName, link: shopLink },
+				shop: { id: shopId, name: shopName, link: shopLink, icon: shopIcon },
 				starter: { id: starterId, name: starterName ?? "Ancien membre" },
-				twint: isInside ? twint : null,
+				twint: starterId === userId || (isInside && row.isPaymentAsked === 1) ? twint : null,
 				isPaymentAsked: row.isPaymentAsked === 1,
 				participants,
 			};
@@ -140,19 +142,15 @@ export interface OrderValues {
 	title: string;
 	shopId: string;
 	deadline: number;
+	/** May be empty: they can agree on it later. */
 	pickup: string;
-	twint: string;
-	shipping: number;
-	freeAbove: number | null;
-	split: Split;
-	/** Leave out for a basket where everyone picks items. */
-	box?: { kg: number; price: number } | undefined;
 }
 
+/** Takes the shipping, and the box to share if any, from the shop. */
 export async function startOrder(
 	db: D1Database,
 	{ user, via }: Actor,
-	{ title, shopId, deadline, pickup, twint, shipping, freeAbove, split, box }: OrderValues,
+	{ title, shopId, deadline, pickup }: OrderValues,
 ): Promise<Order> {
 	const now = Date.now();
 	if (deadline <= now) {
@@ -163,26 +161,11 @@ export async function startOrder(
 		.prepare(
 			`INSERT INTO orders (id, kind, title, shop_id, starter_id, deadline, pickup, twint, shipping, free_above,
 			   split, box_kg, box_price, created_at, updated_at, updated_via)
-			 SELECT ?1, ?2, ?3, id, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15 FROM shops WHERE id = ?4
+			 SELECT ?1, iif(box_kg IS NULL, 'basket', 'box'), ?2, id, ?4, ?5, ?6, '', shipping,
+			   iif(box_kg IS NULL, free_above, NULL), split, box_kg, box_price, ?7, ?7, ?8 FROM shops WHERE id = ?3
 			   AND (SELECT count(*) FROM orders WHERE stage IN ('open', 'ordered', 'ready')) < ${MAX_ACTIVE_ORDERS}`,
 		)
-		.bind(
-			id,
-			box ? "box" : "basket",
-			title,
-			shopId,
-			user.id,
-			deadline,
-			pickup,
-			twint,
-			shipping,
-			freeAbove,
-			split,
-			box?.kg ?? null,
-			box?.price ?? null,
-			now,
-			via,
-		)
+		.bind(id, title, shopId, user.id, deadline, pickup, now, via)
 		.run();
 	if (!meta.changes) {
 		const shop = await db.prepare("SELECT 1 FROM shops WHERE id = ?").bind(shopId).first();
@@ -206,7 +189,7 @@ export type OrderChange =
 	| { type: "quantity"; lines: Array<{ id: string; quantity: number }> }
 	/** Leaves, or takes someone out. */
 	| { type: "remove"; participantId: string }
-	| { type: "edit"; title: string; deadline: number; pickup: string; twint: string }
+	| { type: "edit"; title: string; deadline: number; pickup: string }
 	/** Placed in the shop. The version is the one the starter saw. */
 	| { type: "close"; version: number }
 	/** What was really paid. */
@@ -409,13 +392,7 @@ async function plan(
 			requireThat(!isMoved || order.stage === "open", "not_now");
 			requireThat(!isMoved || change.deadline > now, "deadline_past");
 			return [
-				set(
-					"title = ?, deadline = ?, pickup = ?, twint = ?",
-					change.title,
-					change.deadline,
-					change.pickup,
-					change.twint,
-				),
+				set("title = ?, deadline = ?, pickup = ?", change.title, change.deadline, change.pickup),
 			];
 		}
 		case "close": {
@@ -473,6 +450,7 @@ async function plan(
 		}
 		case "ask":
 			requireThat(order.stage === "ordered" && !order.isPaymentAsked, "not_now");
+			requireThat(order.twint !== null, "twint_missing");
 			return [set("is_payment_asked = 1")];
 		case "ready":
 			requireThat(order.stage === "ordered" && order.isPaymentAsked, "not_now");

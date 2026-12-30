@@ -12,6 +12,13 @@ out. Two kinds:
 Stages: open, ordered, ready for pickup, done, or cancelled. Baskets can be changed until the deadline. Shares are
 due once the starter has entered the final prices, paid directly by TWINT, and confirmed by the starter.
 
+What stays the same belongs to the order location ("lieu de commande"): name, picture, shipping, free or shared, and
+whether one picks items or shares a crate, with its size and price. An order copies it when it starts. Starting one only
+asks for the place and the deadline. Its name and the pickup are optional.
+
+The TWINT number belongs to each person, in their settings, and is asked for only when they first ask to be paid. It
+shows only to people who take part, once payment is asked.
+
 Shipping is split by amount spent (default) or equally. Shares are rounded to 5 centimes, and the starter's own
 share absorbs the difference. Everyone sees everyone's items.
 

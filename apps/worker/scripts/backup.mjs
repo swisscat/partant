@@ -118,6 +118,8 @@ try {
 	if (again.sql !== sql || restored.prepare("PRAGMA foreign_key_check").all().length > 0) {
 		throw new Error(`${key} was stored, but restoring it does not give the same database`);
 	}
+	// The app warns admins when this gets old: GitHub can stop a scheduled workflow without a word.
+	fromD1(["UPDATE backups SET saved_at = unixepoch() * 1000"]);
 	process.stdout.write(
 		`Saved ${key} and restored it into an empty database.\nRows: ${counts.join(", ")}\n`,
 	);

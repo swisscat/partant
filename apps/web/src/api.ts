@@ -1,4 +1,4 @@
-import type { Choice, Idea, Order, Shop, Split } from "@partant/core/order-math";
+import type { Choice, Idea, Order, Shop } from "@partant/core/order-math";
 import { askPasskey, createPasskey } from "./passkeys.ts";
 
 export interface User {
@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
 	not_full: "La caisse n’est pas complète.",
 	nobody_in: "Personne ne participe encore.",
 	not_settled: "Il reste des paiements ou des retraits.",
+	twint_missing: "Ajoutez d’abord votre numéro TWINT.",
 	deadline_past: "La date limite doit être dans le futur.",
 	too_many: "Il y en a trop.",
 	shop_taken: "Ce lieu existe déjà.",
@@ -96,6 +97,10 @@ export interface HomeData {
 	orders: Array<Order>;
 	ideas: Array<Idea>;
 	shops: Array<Shop>;
+	/** Their own number, to be paid. */
+	twint: string | null;
+	/** Only for admins. */
+	backupAt: number | null;
 }
 
 /** Returns null when nobody is logged in. */
@@ -121,7 +126,7 @@ export type Change =
 	| { type: "add"; items: Array<{ item: Item; quantity: number }>; guest?: string }
 	| { type: "quantity"; lines: Array<{ id: string; quantity: number }> }
 	| { type: "remove"; participantId: string }
-	| { type: "edit"; title: string; deadline: number; pickup: string; twint: string }
+	| { type: "edit"; title: string; deadline: number; pickup: string }
 	| { type: "close"; version: number }
 	| {
 			type: "prices";
@@ -138,20 +143,9 @@ export interface NewOrder {
 	shopId: string;
 	deadline: number;
 	pickup: string;
-	twint: string;
-	shipping: number;
-	freeAbove: number | null;
-	split: Split;
-	box?: { kg: number; price: number };
 }
 
-export interface ShopValues {
-	id?: string;
-	name: string;
-	link: string | null;
-	shipping: number;
-	freeAbove: number | null;
-}
+export type ShopValues = Omit<Shop, "id" | "products"> & { id?: string };
 
 export type IdeaChange =
 	| { type: "add"; text: string }
@@ -163,6 +157,7 @@ export const changeOrder = (id: string, change: Change) =>
 	post<Order>("/api/orders/change", { id, change });
 export const deleteOrder = (id: string) => post("/api/orders/delete", { id });
 export const changeIdeas = (change: IdeaChange) => post<Array<Idea>>("/api/ideas", change);
+export const saveTwint = (twint: string) => post("/api/twint", { twint });
 export const saveShop = (shop: ShopValues) => post<Shop>("/api/shops", shop);
 export const getProducts = (shopId: string) => call<Array<Choice>>(`/api/products?id=${shopId}`);
 

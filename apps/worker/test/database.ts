@@ -1,9 +1,11 @@
 import { env } from "cloudflare:workers";
 import init from "../../../packages/db/migrations/0001_init.sql?raw";
 import login from "../../../packages/db/migrations/0002_login.sql?raw";
+import shopSetup from "../../../packages/db/migrations/0004_shop_setup.sql?raw";
 import orders from "../../../packages/db/migrations/0003_orders.sql?raw";
 
 const TABLES = [
+	"backups",
 	"idea_votes",
 	"ideas",
 	"lines",
@@ -21,7 +23,7 @@ const TABLES = [
 
 export async function resetDatabase(): Promise<void> {
 	await env.DB.batch(TABLES.map((table) => env.DB.prepare(`DROP TABLE IF EXISTS ${table}`)));
-	const statements = [init, login, orders]
+	const statements = [init, login, orders, shopSetup]
 		.join("\n")
 		.replaceAll(/^--.*$/gm, "")
 		.split(";")

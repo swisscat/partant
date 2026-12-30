@@ -16,6 +16,7 @@ export type ErrorCode =
 	| "not_full"
 	| "nobody_in"
 	| "not_settled"
+	| "twint_missing"
 	| "amount_invalid"
 	| "deadline_past"
 	| "too_many"

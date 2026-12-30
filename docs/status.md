@@ -25,6 +25,10 @@ Last updated: 2026-12-30
 - Claude, at `https://partant.swisscat.workers.dev/mcp`: the address and what it may do are in the app's settings.
 
 - poivre.ch: 1206 products with prices and pictures, imported by Claude on 2026-12-30. Importing again updates them.
+- Each place has a page with its products and settings.
+- Admins see a warning on the home page when no backup has worked for two days: GitHub stops scheduled workflows of
+  public repositories after 60 days without activity, without calling it a failure.
+- `orders.twint` is no longer used (0004): a later migration can remove it.
 - Public repository, under the MIT licence.
 
 ## First admin, or no admin can log in
@@ -43,9 +47,7 @@ Last updated: 2026-12-30
 
 ## Next
 
-1. Make sure the nightly backup keeps running: GitHub stops scheduled workflows of public repositories after 60 days
-   without activity, and does not count that as a failure.
-2. Notifications.
-3. Leaving the group by oneself, and what happens to someone's orders when they leave.
+1. Notifications.
+2. Leaving the group by oneself, and what happens to someone's orders when they leave.
 
 The app's address is `https://partant.swisscat.workers.dev`. Passkeys are tied to it: changing it means registering again.

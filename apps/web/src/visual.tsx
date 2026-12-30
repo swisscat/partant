@@ -1,4 +1,4 @@
-import type { Order, Participant } from "@partant/core/order-math";
+import type { Order, Participant, Shop } from "@partant/core/order-math";
 import { fillBoxes, francs, shareCosts } from "@partant/core/order-math";
 import { useState } from "preact/hooks";
 
@@ -48,6 +48,8 @@ function Boxes({ order }: { order: Order }) {
 	let text = `${fill.min} kg demandés, jusqu’à ${fill.max}. Il manque ${fill.missing} kg.`;
 	if (isPlaced) {
 		text = `${total} kg commandés`;
+	} else if (fill.max === 0) {
+		text = `${size} kg à partager`;
 	} else if (fill.isFull) {
 		text =
 			fill.goal === size ? `Caisse complète : ${size} kg` : `Caisses complètes : ${fill.goal} kg`;
@@ -138,5 +140,17 @@ export function Picture({ image, name }: { image: string | null; name: string })
 				setFailed(image);
 			}}
 		/>
+	);
+}
+
+/** The shop's own picture, or its emoji. */
+export function ShopIcon({ shop }: { shop: Pick<Shop, "name" | "icon"> }) {
+	const { name, icon } = shop;
+	return icon && !icon.startsWith("https:") ? (
+		<span class="picture none" aria-hidden="true">
+			{icon}
+		</span>
+	) : (
+		<Picture image={icon} name={name} />
 	);
 }

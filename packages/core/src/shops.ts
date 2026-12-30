@@ -8,39 +8,40 @@ export const MAX_PRODUCTS_PER_CALL = 100;
 const MAX_TEXT = 160;
 const MAX_LINK = 500;
 
-const SHOP_COLUMNS = `s.id, s.name, s.link, s.shipping, s.free_above AS freeAbove,
+const SHOP_COLUMNS = `s.id, s.name, s.link, s.shipping, s.free_above AS freeAbove, s.icon, s.split, s.box_kg AS boxKg,
+	s.box_price AS boxPrice,
 	(SELECT count(*) FROM products p WHERE p.shop_id = s.id) AS products`;
+
+type ShopRow = Omit<Shop, "box"> & { boxKg: number | null; boxPrice: number | null };
+const readShop = ({ boxKg, boxPrice, ...shop }: ShopRow): Shop => ({
+	...shop,
+	box: boxKg && boxPrice ? { kg: boxKg, price: boxPrice } : null,
+});
 
 export async function getShops(db: D1Database): Promise<Array<Shop>> {
 	const { results } = await db
 		.prepare(`SELECT ${SHOP_COLUMNS} FROM shops s ORDER BY s.name_key`)
-		.all<Shop>();
-	return results;
+		.all<ShopRow>();
+	return results.map(readShop);
 }
 
-async function getShop(db: D1Database, id: string): Promise<Shop> {
+export async function getShop(db: D1Database, id: string): Promise<Shop> {
 	const shop = await db
 		.prepare(`SELECT ${SHOP_COLUMNS} FROM shops s WHERE s.id = ?`)
 		.bind(id)
-		.first<Shop>();
+		.first<ShopRow>();
 	if (!shop) {
 		throw new AppError("shop_unknown");
 	}
-	return shop;
+	return readShop(shop);
 }
 
-export interface ShopValues {
-	name: string;
-	/** Address of its website. */
-	link: string | null;
-	shipping: number;
-	freeAbove: number | null;
-}
+export type ShopValues = Omit<Shop, "id" | "products">;
 
 /** Without an ID, creates one. */
 export async function saveShop(
 	db: D1Database,
-	{ name, link, shipping, freeAbove }: ShopValues,
+	{ name, link, shipping, freeAbove, icon, split, box }: ShopValues,
 	id?: string,
 ): Promise<Shop> {
 	const shopId = id ?? crypto.randomUUID();
@@ -51,14 +52,27 @@ export async function saveShop(
 	if (same) {
 		throw new AppError("shop_taken");
 	}
-	const values = [name.trim(), nameKey(name), link, shipping, freeAbove, Date.now(), shopId];
+	const values = [
+		name.trim(),
+		nameKey(name),
+		link,
+		shipping,
+		freeAbove,
+		icon,
+		split,
+		box?.kg ?? null,
+		box?.price ?? null,
+		Date.now(),
+		shopId,
+	];
 	const { meta } = await db
 		.prepare(
 			id
-				? `UPDATE shops SET name = ?, name_key = ?, link = ?, shipping = ?, free_above = ?, updated_at = ?
+				? `UPDATE shops SET name = ?, name_key = ?, link = ?, shipping = ?, free_above = ?, icon = ?, split = ?,
+				   box_kg = ?, box_price = ?, updated_at = ?
 				   WHERE id = ?`
-				: `INSERT INTO shops (name, name_key, link, shipping, free_above, updated_at, id)
-				   SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT count(*) FROM shops) < ${MAX_SHOPS}`,
+				: `INSERT INTO shops (name, name_key, link, shipping, free_above, icon, split, box_kg, box_price, updated_at, id)
+				   SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE (SELECT count(*) FROM shops) < ${MAX_SHOPS}`,
 		)
 		.bind(...values)
 		.run();

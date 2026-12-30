@@ -36,7 +36,7 @@ export interface Order {
 	id: string;
 	kind: Kind;
 	title: string;
-	shop: { id: string; name: string; link: string | null };
+	shop: Pick<Shop, "id" | "name" | "link" | "icon">;
 	starter: { id: string | null; name: string };
 	deadline: number;
 	pickup: string;
@@ -60,6 +60,11 @@ export interface Shop {
 	link: string | null;
 	shipping: number;
 	freeAbove: number | null;
+	/** An emoji, or the https address of a small square picture. */
+	icon: string | null;
+	split: Split;
+	/** When it is ordered from in whole boxes, shared by weight. Otherwise everyone picks items. */
+	box: { kg: number; price: number } | null;
 	products: number;
 }
 

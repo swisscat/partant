@@ -1,8 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Group, User } from "./api.ts";
-import { createRecovery, getGroup, logOut, removeMember, replaceLink } from "./api.ts";
+import { createRecovery, getGroup, logOut, removeMember, replaceLink, saveTwint } from "./api.ts";
 import { InstallPanel } from "./install.tsx";
-import { ActionButton, LinkField, Page } from "./ui.tsx";
+import { ActionButton, ActionForm, Field, LinkField, Page } from "./ui.tsx";
 
 function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group) => void }) {
 	const [link, setLink] = useState("");
@@ -145,12 +145,47 @@ function ClaudePanel() {
 	);
 }
 
-export function Settings({ user, onLogOut }: { user: User; onLogOut: () => void }) {
+function TwintPanel(props: { twint: string | null; onSaved: () => Promise<void> }) {
+	const [twint, setTwint] = useState(props.twint ?? "");
+	return (
+		<section class="panel">
+			<h2>Pour être payé·e</h2>
+			<ActionForm
+				button="Enregistrer"
+				action={async () => {
+					await saveTwint(twint);
+					await props.onSaved();
+				}}
+			>
+				<Field
+					id="twint"
+					label="Votre numéro TWINT"
+					type="tel"
+					value={twint}
+					onChange={setTwint}
+					placeholder="079 123 45 67"
+				/>
+				<p class="muted">
+					Montré seulement à ceux qui doivent vous payer, quand vous avez lancé une commande.
+				</p>
+			</ActionForm>
+		</section>
+	);
+}
+
+export function Settings(props: {
+	user: User;
+	twint: string | null;
+	onSaved: () => Promise<void>;
+	onLogOut: () => void;
+}) {
+	const { user, onLogOut } = props;
 	return (
 		<Page title="Réglages" isInner>
 			<p>
 				Vous êtes connecté·e en tant que <b>{user.displayName}</b>.
 			</p>
+			<TwintPanel key={props.twint} twint={props.twint} onSaved={props.onSaved} />
 			<InstallPanel />
 			<ClaudePanel />
 			{user.isAdmin && <GroupPanel />}

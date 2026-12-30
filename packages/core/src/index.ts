@@ -1,4 +1,5 @@
 export * from "./auth.ts";
+export * from "./backup.ts";
 export * from "./errors.ts";
 export * from "./group.ts";
 export * from "./order-math.ts";

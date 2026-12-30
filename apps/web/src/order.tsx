@@ -11,13 +11,12 @@ import {
 } from "@partant/core/order-math";
 import { useState } from "preact/hooks";
 import type { Change } from "./api.ts";
-import { deleteOrder } from "./api.ts";
-import { fromField, showTime, toField } from "./format.ts";
+import { deleteOrder, saveTwint } from "./api.ts";
+import { amountOf, fromField, showTime, toField } from "./format.ts";
 import { linkTo, STAGES } from "./home.tsx";
-import { amountOf } from "./new-order.tsx";
 import { Picker } from "./picker.tsx";
 import { ActionButton, ActionForm, ConfirmButton, Field, Page, shareText, useNow } from "./ui.tsx";
-import { Dot, Picture, Progress } from "./visual.tsx";
+import { Dot, Picture, Progress, ShopIcon } from "./visual.tsx";
 
 interface Props {
 	order: Order;
@@ -169,21 +168,23 @@ function Payment({ order, userId, change }: Props) {
 			<h2>Votre part</h2>
 			<p class="amount">{francs(amount)} CHF</p>
 			<p>
-				TWINT à {order.starter.name} : <b>{order.twint}</b>
+				TWINT à {order.starter.name} : <b>{order.twint ?? "numéro à demander"}</b>
 			</p>
 			{mine.payment === "confirmed" && <b>Paiement confirmé</b>}
 			{mine.payment === "said" && <p>En attente de confirmation par {order.starter.name}.</p>}
 			{mine.payment === "due" && (
 				<>
-					<ActionButton
-						quiet
-						action={async () => {
-							await navigator.clipboard.writeText((order.twint ?? "").replaceAll(" ", ""));
-							setIsCopied(true);
-						}}
-					>
-						{isCopied ? "Numéro copié" : "Copier le numéro"}
-					</ActionButton>
+					{order.twint && (
+						<ActionButton
+							quiet
+							action={async () => {
+								await navigator.clipboard.writeText((order.twint ?? "").replaceAll(" ", ""));
+								setIsCopied(true);
+							}}
+						>
+							{isCopied ? "Numéro copié" : "Copier le numéro"}
+						</ActionButton>
+					)}
 					<ActionButton action={() => change({ type: "paid" })}>J’ai payé</ActionButton>
 				</>
 			)}
@@ -364,6 +365,7 @@ function Prices({ order, change }: Props) {
 	);
 	const [boxPrice, setBoxPrice] = useState(francs(order.boxPrice ?? 0));
 	const [shipping, setShipping] = useState(francs(shareCosts(order).shipping));
+	const [twint, setTwint] = useState("");
 	const save = () =>
 		change({
 			type: "prices",
@@ -434,10 +436,26 @@ function Prices({ order, change }: Props) {
 					onChange={setShipping}
 				/>
 			</ActionForm>
+			{!order.twint && (
+				<Field
+					id="twint"
+					label="Votre numéro TWINT, pour être payé·e"
+					type="tel"
+					value={twint}
+					onChange={setTwint}
+					placeholder="079 123 45 67"
+				/>
+			)}
 			<ConfirmButton
 				question="Chacun verra sa part et votre numéro TWINT. Les prix ne pourront plus changer."
 				yes="Oui, demander les paiements"
 				action={async () => {
+					if (!order.twint) {
+						if (!twint.trim()) {
+							throw new Error("Entrez d’abord votre numéro TWINT.");
+						}
+						await saveTwint(twint);
+					}
 					await save();
 					await change({ type: "ask" });
 				}}
@@ -474,7 +492,9 @@ function messageFor(order: Order): string {
 	);
 	return [
 		order.title,
-		order.stage === "ready" ? `À retirer : ${order.pickup}` : "La commande est passée.",
+		order.stage === "ready"
+			? `C’est arrivé, à retirer${order.pickup && ` : ${order.pickup}`}`
+			: "La commande est passée.",
 		order.isPaymentAsked &&
 			waiting.length > 0 &&
 			`Reste à payer : ${waiting.map(({ id, name }) => `${name} ${francs(owed.get(id) ?? 0)}`).join(", ")} CHF`,
@@ -507,7 +527,6 @@ function Edit({ order, change }: Props) {
 	const [title, setTitle] = useState(order.title);
 	const [deadline, setDeadline] = useState(toField(order.deadline));
 	const [pickup, setPickup] = useState(order.pickup);
-	const [twint, setTwint] = useState(order.twint ?? "");
 	return (
 		<details>
 			<summary>Modifier la commande</summary>
@@ -518,14 +537,13 @@ function Edit({ order, change }: Props) {
 						type: "edit",
 						title,
 						pickup,
-						twint,
 						deadline: deadline === toField(order.deadline) ? order.deadline : fromField(deadline),
 					})
 				}
 			>
 				<Field
 					id="edit-title"
-					label="Quoi ?"
+					label="Nom de la commande"
 					value={title}
 					onChange={setTitle}
 					required
@@ -543,19 +561,10 @@ function Edit({ order, change }: Props) {
 				)}
 				<Field
 					id="edit-pickup"
-					label="Retrait : où et quand ?"
+					label="Retrait : où et quand ? (facultatif)"
 					value={pickup}
 					onChange={setPickup}
-					required
 					maxLength={100}
-				/>
-				<Field
-					id="edit-twint"
-					label="Votre numéro TWINT"
-					type="tel"
-					value={twint}
-					onChange={setTwint}
-					required
 				/>
 			</ActionForm>
 		</details>
@@ -700,18 +709,18 @@ export function OrderPage(given: Omit<Props, "now"> & { onDeleted: () => void })
 						Lancée par {isMyOrder ? "vous" : order.starter.name}
 						{order.stage === "open" &&
 							`, ${isOpen ? "jusqu’au" : "délai passé le"} ${showTime(order.deadline)}`}
-						<br />
-						{order.pickup && `Retrait : ${order.pickup}`}
-						<br />
-						Chez{" "}
-						{order.shop.link ? (
-							<a href={order.shop.link} target="_blank" rel="noopener noreferrer">
-								{order.shop.name}
-							</a>
-						) : (
-							order.shop.name
+						{order.pickup && (
+							<>
+								<br />
+								Retrait : {order.pickup}
+							</>
 						)}
 					</p>
+					<a class="place" href={`#lieu-${order.shop.id}`}>
+						<ShopIcon shop={order.shop} />
+						<b>{order.title === order.shop.name ? "Voir le lieu" : order.shop.name}</b>
+						<span aria-hidden="true">›</span>
+					</a>
 					<Progress order={order} />
 				</>
 			}
