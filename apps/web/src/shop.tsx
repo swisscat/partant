@@ -21,7 +21,12 @@ function linkOf(text: string): string | null {
 export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<void> }) {
 	const { shop } = props;
 	const [name, setName] = useState(shop?.name ?? "");
-	const [icon, setIcon] = useState(shop ? shop.icon : EMOJIS[0]);
+	const hasPicture = shop?.icon?.startsWith("https:") ?? false;
+	const [emoji, setEmoji] = useState(shop && !hasPicture ? shop.icon : EMOJIS[0]);
+	const [picture, setPicture] = useState(hasPicture ? (shop?.icon ?? "") : "");
+	const [usesPicture, setUsesPicture] = useState(hasPicture);
+	const pictureLink = linkOf(picture);
+	const icon = usesPicture && pictureLink ? pictureLink : emoji;
 	const [isBox, setIsBox] = useState(Boolean(shop?.box));
 	const [kg, setKg] = useState(String(shop?.box?.kg ?? ""));
 	const [price, setPrice] = useState(shop?.box ? francs(shop.box.price) : "");
@@ -29,8 +34,10 @@ export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<
 	const [freeAbove, setFreeAbove] = useState(shop?.freeAbove ? francs(shop.freeAbove) : "");
 	const [link, setLink] = useState(shop?.link ?? "");
 	const [split, setSplit] = useState<Split>(shop?.split ?? "spent");
-	// The shop's own picture, which Claude can find, stays among the choices.
-	const own = shop?.icon && !EMOJIS.some((emoji) => emoji === shop.icon) ? [shop.icon] : [];
+	// An emoji set by Claude may not be among ours.
+	const other =
+		shop?.icon && !hasPicture && !EMOJIS.some((mine) => mine === shop.icon) ? [shop.icon] : [];
+	const choices = [...(pictureLink ? [pictureLink] : []), ...other, ...EMOJIS];
 	return (
 		<ActionForm
 			button="Enregistrer"
@@ -59,7 +66,7 @@ export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<
 			/>
 			<fieldset class="icons">
 				<legend>Image</legend>
-				{[...own, ...EMOJIS].map((choice) => (
+				{choices.map((choice) => (
 					<label key={choice}>
 						<input
 							type="radio"
@@ -67,7 +74,11 @@ export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<
 							aria-label={choice.startsWith("https:") ? "Logo du lieu" : choice}
 							checked={choice === icon}
 							onChange={() => {
-								setIcon(choice);
+								const isPicture = choice === pictureLink;
+								setUsesPicture(isPicture);
+								if (!isPicture) {
+									setEmoji(choice);
+								}
 							}}
 						/>
 						<ShopIcon shop={{ name, icon: choice }} />
@@ -134,6 +145,16 @@ export function ShopForm(props: { shop?: Shop; onSaved: (shop: Shop) => Promise<
 						value={shipping}
 						onChange={setShipping}
 						placeholder="0"
+					/>
+					<Field
+						id="picture"
+						label="Adresse d’une image ou d’un logo"
+						value={picture}
+						onChange={(value) => {
+							setPicture(value);
+							setUsesPicture(value.trim() !== "");
+						}}
+						placeholder="www.exemple.ch/logo.png"
 					/>
 					<Field
 						id="shop-link"

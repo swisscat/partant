@@ -32,8 +32,8 @@ const as = (name: string) =>
 	({ user: { id: idOf(name), displayName: name, isAdmin: false }, via: "app" }) as const;
 
 const SHOP: ShopValues = {
-	name: "poivre.ch",
-	link: "https://www.poivre.ch",
+	name: "L’Épicerie",
+	link: "https://epicerie.example",
 	shipping: 950,
 	freeAbove: 10_000,
 	icon: null,
@@ -341,7 +341,7 @@ describe("leaving no trace", () => {
 
 describe("shops", () => {
 	it("updates a product saved twice, and keeps its picture", async () => {
-		const image = "https://www.poivre.ch/a.jpg";
+		const image = "https://epicerie.example/a.jpg";
 		await saveProducts(env.DB, shop.id, [{ name: "Kampot", size: "50 g", price: 685, image }]);
 		await saveProducts(env.DB, shop.id, [
 			{ name: "kampot", size: "50 G", price: 700 },
@@ -381,7 +381,7 @@ describe("shops", () => {
 	});
 
 	it("does not have two shops with the same name", async () => {
-		const same = { ...SHOP, name: "Poivre.CH" };
+		const same = { ...SHOP, name: "l’epicerie" };
 		expect(await refusal(saveShop(env.DB, same))).toBe("shop_taken");
 		expect(await refusal(saveShop(env.DB, same, shop.id))).toBe("accepted");
 	});
@@ -459,7 +459,7 @@ describe("the app's calls", () => {
 			const response = await postJson("/api/shops", { ...values, ...wrong }, { cookie });
 			expect(response.status).toBe(400);
 		}
-		for (const icon of ["🍊", "🌶️", "🧑‍🌾", "https://www.poivre.ch/a.png", null]) {
+		for (const icon of ["🍊", "🌶️", "🧑‍🌾", "https://epicerie.example/a.png", null]) {
 			const name = `Lieu ${String(icon).length}`;
 			const response = await postJson("/api/shops", { ...values, name, icon }, { cookie });
 			expect(response.status).toBe(200);
