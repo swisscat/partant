@@ -1,4 +1,4 @@
-import type { Order, OrderChange, Shop } from "@partant/core";
+import type { Order, OrderChange, Shop, ShopValues } from "@partant/core";
 import {
 	AppError,
 	changeIdeas,
@@ -12,6 +12,7 @@ import {
 	removeMember,
 	saveProducts,
 	saveShop,
+	saveTwint,
 	shareCosts,
 	shoppingList,
 	startOrder,
@@ -29,6 +30,16 @@ const idOf = (name: string) => `0000000${names.indexOf(name)}-0000-4000-8000-000
 const as = (name: string) =>
 	({ user: { id: idOf(name), displayName: name, isAdmin: false }, via: "app" }) as const;
 
+const SHOP: ShopValues = {
+	name: "poivre.ch",
+	link: "https://www.poivre.ch",
+	shipping: 950,
+	freeAbove: 10_000,
+	icon: null,
+	split: "spent",
+	box: null,
+};
+const TWINT = "079 555 01 23";
 let shop: Shop;
 let cookies: Record<string, string> = {};
 
@@ -38,12 +49,8 @@ beforeEach(async () => {
 	for (const name of names) {
 		cookies[name] = await createPerson(idOf(name), name);
 	}
-	shop = await saveShop(env.DB, {
-		name: "poivre.ch",
-		link: "https://www.poivre.ch",
-		shipping: 950,
-		freeAbove: 10_000,
-	});
+	shop = await saveShop(env.DB, SHOP);
+	await Promise.all(names.map((name) => saveTwint(env.DB, idOf(name), TWINT)));
 });
 
 const refusal = (work: Promise<unknown>) =>
@@ -52,22 +59,15 @@ const refusal = (work: Promise<unknown>) =>
 		(error: unknown) => (error instanceof AppError ? error.code : String(error)),
 	);
 
-const start = (
-	name: string,
-	box?: { kg: number; price: number },
-	freeAbove: number | null = 10_000,
-) =>
-	startOrder(env.DB, as(name), {
+const start = async (name: string, box: Shop["box"] = null) => {
+	await saveShop(env.DB, { ...SHOP, box, shipping: box ? 900 : 950 }, shop.id);
+	return startOrder(env.DB, as(name), {
 		title: "Test",
 		shopId: shop.id,
 		deadline: Date.now() + DAY,
 		pickup: "Chez moi",
-		twint: "079 555 01 23",
-		shipping: box ? 900 : 950,
-		freeAbove: box ? null : freeAbove,
-		split: "spent",
-		box,
 	});
+};
 
 const change = (name: string, order: Order, what: OrderChange) =>
 	changeOrder(env.DB, as(name), order.id, what);
@@ -204,10 +204,8 @@ describe("a free basket", () => {
 
 	it("only takes products of its own shop", async () => {
 		const other = await saveShop(env.DB, {
+			...SHOP,
 			name: "Ferme",
-			link: null,
-			shipping: 0,
-			freeAbove: null,
 		});
 		const [productId = ""] = await saveProducts(env.DB, other.id, [{ name: "Œufs", price: 600 }]);
 		const order = await start("Camille");
@@ -240,7 +238,7 @@ describe("who can do what", () => {
 			{ type: "finish" },
 			{ type: "prices", lines: [], shipping: 0 },
 			{ type: "confirm", participantId: person, payment: "confirmed" },
-			{ type: "edit", title: "x", deadline: Date.now() + DAY, pickup: "x", twint: "079 555 00 00" },
+			{ type: "edit", title: "x", deadline: Date.now() + DAY, pickup: "x" },
 		];
 		for (const what of changes) {
 			expect(await refusal(change("Léa", latest, what))).toBe("not_starter");
@@ -251,10 +249,18 @@ describe("who can do what", () => {
 		expect(await refusal(deleteOrder(env.DB, as("Léa"), order.id))).toBe("not_starter");
 	});
 
-	it("shows the TWINT number only to the people in the order", async () => {
+	it("shows the TWINT number only to the people in the order, once they have to pay", async () => {
 		const order = await start("Camille");
-		expect((await getOrder(env.DB, idOf("Léa"), order.id)).twint).toBeNull();
-		expect((await add("Léa", order, "Thé", 900)).twint).toBe("079 555 01 23");
+		expect((await add("Léa", order, "Thé", 900)).twint).toBeNull();
+		const { version, twint } = await getOrder(env.DB, idOf("Camille"), order.id);
+		expect(twint).toBe(TWINT);
+		await change("Camille", order, { type: "close", version });
+		await saveTwint(env.DB, idOf("Camille"), "");
+		expect(await refusal(change("Camille", order, { type: "ask" }))).toBe("twint_missing");
+		await saveTwint(env.DB, idOf("Camille"), TWINT);
+		await change("Camille", order, { type: "ask" });
+		expect((await getOrder(env.DB, idOf("Léa"), order.id)).twint).toBe(TWINT);
+		expect((await getOrder(env.DB, idOf("Marc"), order.id)).twint).toBeNull();
 	});
 
 	it("refuses changes after the deadline, but lets the starter place the order", async () => {
@@ -310,8 +316,6 @@ describe("leaving no trace", () => {
 		const [past] = await getOrders(env.DB, idOf("Marc"));
 		expect(past?.starter).toEqual({ id: null, name: "Ancien membre" });
 		expect(past?.participants[0]).toMatchObject({ name: "Ancien membre", userId: null });
-		const twint = await env.DB.prepare("SELECT twint FROM orders").first("twint");
-		expect(twint).toBe("");
 	});
 });
 
@@ -357,7 +361,7 @@ describe("shops", () => {
 	});
 
 	it("does not have two shops with the same name", async () => {
-		const same = { name: "Poivre.CH", link: null, shipping: 0, freeAbove: null };
+		const same = { ...SHOP, name: "Poivre.CH" };
 		expect(await refusal(saveShop(env.DB, same))).toBe("shop_taken");
 		expect(await refusal(saveShop(env.DB, same, shop.id))).toBe("accepted");
 	});
@@ -368,11 +372,16 @@ const body = () => ({
 	shopId: shop.id,
 	deadline: Date.now() + DAY,
 	pickup: "Chez moi",
-	twint: "079 555 01 23",
 	shipping: 950,
 	freeAbove: 10_000,
 	split: "spent",
 });
+
+const readHome = async () =>
+	(await getJson("/api/home", cookies["Camille"] ?? "")).json<{
+		backupAt: number | null;
+		twint: string | null;
+	}>();
 
 describe("the app's calls", () => {
 	it("starts, changes and shows an order", async () => {
@@ -395,25 +404,46 @@ describe("the app's calls", () => {
 		expect(home.shops[0]?.products).toBe(1);
 	});
 
+	it("tells only admins when the backup last worked", async () => {
+		expect((await readHome()).backupAt).toBeNull();
+		await env.DB.prepare("UPDATE users SET is_admin = 1").run();
+		expect((await readHome()).backupAt).toBeGreaterThan(Date.now() - 60_000);
+	});
+
+	it("saves one's own TWINT number", async () => {
+		const cookie = cookies["Camille"] ?? "";
+		const save = (twint: string) => postJson("/api/twint", { twint }, { cookie });
+		expect((await save("079 555 00 00")).status).toBe(200);
+		expect((await readHome()).twint).toBe("079 555 00 00");
+		expect((await save("<b>")).status).toBe(400);
+		expect((await save("")).status).toBe(200);
+		expect((await readHome()).twint).toBeNull();
+	});
+
 	it("refuses bad values, and people who are not logged in", async () => {
 		const cookie = cookies["Camille"] ?? "";
-		for (const wrong of [
-			{ title: "" },
-			{ shipping: -1 },
-			{ shipping: 9.5 },
-			{ twint: "<b>" },
-			{ box: { kg: 0, price: 1 } },
-		]) {
+		for (const wrong of [{ title: "" }, { pickup: "x".repeat(101) }]) {
 			const response = await postJson("/api/orders", { ...body(), ...wrong }, { cookie });
 			expect(response.status).toBe(400);
 		}
-		const link = "javascript:alert(1)";
-		const shopResponse = await postJson(
-			"/api/shops",
-			{ name: "x", link, shipping: 0, freeAbove: null },
-			{ cookie },
-		);
-		expect(shopResponse.status).toBe(400);
+		const values = { ...SHOP, name: "x" };
+		for (const wrong of [
+			{ link: "javascript:alert(1)" },
+			{ icon: "javascript:alert(1)" },
+			{ icon: "<b>" },
+			{ icon: "abc" },
+			{ shipping: -1 },
+			{ shipping: 9.5 },
+			{ box: { kg: 0, price: 1 } },
+		]) {
+			const response = await postJson("/api/shops", { ...values, ...wrong }, { cookie });
+			expect(response.status).toBe(400);
+		}
+		for (const icon of ["🍊", "🌶️", "🧑‍🌾", "https://www.poivre.ch/a.png", null]) {
+			const name = `Lieu ${String(icon).length}`;
+			const response = await postJson("/api/shops", { ...values, name, icon }, { cookie });
+			expect(response.status).toBe(200);
+		}
 		expect((await postJson("/api/orders", body())).status).toBe(401);
 		expect((await getJson("/api/home", "")).status).toBe(401);
 	});

@@ -197,13 +197,15 @@ describe("ordering through Claude", () => {
 			link: "https://www.poivre.ch",
 			shipping: 950,
 			freeAbove: 10_000,
+			icon: "🌶️",
+			split: "spent",
+			box: null,
 		});
 		const { result } = await use<{ id: string }>(token, "start_order", {
 			title: "Épices",
 			shop_id: shop.id,
 			deadline: "2099-07-01T20:00",
 			pickup: "Chez Léa",
-			twint: "079 555 01 23",
 		});
 		order = result.id;
 	});
@@ -331,13 +333,23 @@ describe("ordering through Claude", () => {
 	});
 
 	it("shares a box, and leaves it", async () => {
+		const farm = { name: "Ferme", website: null, shipping: 9, free_above: null };
+		const { result: saved } = await use<{ id: string }>(token, "save_shop", {
+			...farm,
+			icon: "🍊",
+			box: { kg: 20, price: 78 },
+		});
+		const { result: changed } = await use(token, "save_shop", {
+			...farm,
+			shop_id: saved.id,
+			shipping: 8,
+		});
+		expect(changed).toMatchObject({ icon: "🍊", shipping_chf: 8, box: { kg: 20, chf: 78 } });
 		const { result } = await use<{ id: string }>(token, "start_order", {
 			title: "Oranges",
-			shop_id: shop.id,
+			shop_id: saved.id,
 			deadline: "2099-01-01T20:00",
 			pickup: "Chez Léa",
-			twint: "079 555 01 23",
-			box: { kg: 20, price: 78 },
 		});
 		const share = { order_id: result.id, want_kg: 4, at_most_kg: 6 };
 		const { result: joined } = await use(token, "set_my_box_share", share);

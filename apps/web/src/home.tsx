@@ -3,10 +3,10 @@ import { canJoin, findMine, francs, todosOf } from "@partant/core/order-math";
 import { useState } from "preact/hooks";
 import type { HomeData } from "./api.ts";
 import { changeIdeas } from "./api.ts";
-import { plural, showTime } from "./format.ts";
+import { plural, showTerms, showTime } from "./format.ts";
 import { InstallPanel } from "./install.tsx";
 import { ActionButton, ActionForm, Field, Page, useNow } from "./ui.tsx";
-import { Progress } from "./visual.tsx";
+import { Progress, ShopIcon } from "./visual.tsx";
 
 export const STAGES = {
 	open: "Ouverte",
@@ -15,6 +15,9 @@ export const STAGES = {
 	done: "Terminée",
 	cancelled: "Annulée",
 } as const;
+
+/** It runs every night. */
+const BACKUP_LATE_MS = 2 * 86_400_000;
 
 export const linkTo = (order: Pick<Order, "id">): string => `#commande-${order.id}`;
 
@@ -44,7 +47,8 @@ function OrderRow({ order, userId, now }: { order: Order; userId: string; now: n
 	return (
 		<li>
 			<a class="row" href={linkTo(order)}>
-				<span>
+				<ShopIcon shop={order.shop} />
+				<span class="grow">
 					<b>{order.title}</b>
 					<span class="muted">
 						{isLate ? "Délai passé" : state}
@@ -123,7 +127,7 @@ function Ideas(props: {
 }
 
 export function Home({ data, onIdeas }: { data: HomeData; onIdeas: (ideas: Array<Idea>) => void }) {
-	const { user, orders, ideas } = data;
+	const { user, orders, ideas, shops, backupAt } = data;
 	const now = useNow();
 	const current = orders.filter(({ stage }) => stage !== "done" && stage !== "cancelled");
 	const past = orders.filter((order) => !current.includes(order));
@@ -160,6 +164,15 @@ export function Home({ data, onIdeas }: { data: HomeData; onIdeas: (ideas: Array
 				)
 			}
 		>
+			{user.isAdmin && (backupAt ?? 0) < now - BACKUP_LATE_MS && (
+				<section class="panel">
+					<h2>La sauvegarde s’est arrêtée</h2>
+					<p>
+						{backupAt ? `La dernière date du ${showTime(backupAt)}. ` : ""}Sur GitHub, ouvrez
+						Actions, puis Backup : réactivez-la si GitHub le propose, puis touchez « Run workflow ».
+					</p>
+				</section>
+			)}
 			{todos.length > 0 && (
 				<section class="panel">
 					<h2>À faire</h2>
@@ -194,6 +207,28 @@ export function Home({ data, onIdeas }: { data: HomeData; onIdeas: (ideas: Array
 				</section>
 			)}
 			<InstallPanel />
+			<section>
+				<h2>Lieux de commande</h2>
+				<ul>
+					{shops.map((shop) => (
+						<li key={shop.id}>
+							<a class="row" href={`#lieu-${shop.id}`}>
+								<ShopIcon shop={shop} />
+								<span class="grow">
+									<b>{shop.name}</b>
+									<span class="muted">
+										{shop.box ? showTerms(shop) : plural(shop.products, "article")}
+									</span>
+								</span>
+								<span aria-hidden="true">›</span>
+							</a>
+						</li>
+					))}
+				</ul>
+				<a class="button quiet" href="#lieu-nouveau">
+					Ajouter un lieu
+				</a>
+			</section>
 			<Ideas ideas={ideas} userId={user.id} onIdeas={onIdeas} />
 			{past.length > 0 && (
 				<section>

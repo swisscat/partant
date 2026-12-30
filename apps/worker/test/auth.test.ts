@@ -161,11 +161,9 @@ describe("joining with the group link", () => {
 		const { link } = await startGroup();
 		await env.DB.batch(
 			Array.from({ length: 99 }, (_, index) =>
-				env.DB.prepare("INSERT INTO users VALUES (?, ?, 0, 0, ?)").bind(
-					`id-${index}`,
-					`n${index}`,
-					`n${index}`,
-				),
+				env.DB.prepare(
+					"INSERT INTO users (id, display_name, created_at, is_admin, name_key) VALUES (?, ?, 0, 0, ?)",
+				).bind(`id-${index}`, `n${index}`, `n${index}`),
 			),
 		);
 		expect(await errorOf(await join(link, "Léa", await createDevice()))).toBe("403 group_full");

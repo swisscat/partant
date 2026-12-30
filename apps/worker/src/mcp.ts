@@ -1,4 +1,4 @@
-import type { Actor, Order, Product, User } from "@partant/core";
+import type { Actor, Order, Product, User, Shop } from "@partant/core";
 import {
 	AppError,
 	changeIdeas,
@@ -9,6 +9,7 @@ import {
 	getOrder,
 	getOrders,
 	getProducts,
+	getShop,
 	getShops,
 	importProducts,
 	isStarter,
@@ -32,7 +33,7 @@ import {
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { APP_ORIGIN } from "./http.ts";
-import { ideaText, line, link, MAX_ITEMS, orderValues, quantity } from "./orders.ts";
+import { icon, ideaText, line, link, MAX_ITEMS, orderValues, quantity } from "./orders.ts";
 
 // At start-up, which has its own 1 s allowance. Left to the first request, this alone takes far more
 // than the 10 ms of CPU a request may use.
@@ -63,23 +64,15 @@ const listOrdersInput = once(
 const getOrderInput = once(z.object({ order_id: orderId }));
 const startInput = once(
 	z.object({
-		title: orderValues.title.describe("In French, short"),
+		title: orderValues.title.optional().describe("In French, short. The shop's name by default"),
 		shop_id: shopId,
 		deadline: z
 			.string()
 			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
 			.describe("Until when people can join, Swiss time: 2027-01-15T20:00"),
-		pickup: orderValues.pickup.describe("Where and when people collect their share, in French"),
-		twint: orderValues.twint.describe("The person's TWINT phone number. Ask for it"),
-		shipping: chf.optional().describe("In CHF. The shop's usual one by default"),
-		split: z
-			.enum(["spent", "equal"])
-			.default("spent")
-			.describe("How shipping is shared: by amount spent, or equally"),
-		box: z
-			.object({ kg: kg.describe("Per box"), price: price.describe("In CHF, per box") })
-			.optional()
-			.describe("Only when whole boxes are shared by weight. Otherwise everyone picks products"),
+		pickup: orderValues.pickup.describe(
+			"Where and when people collect their share, in French. Only if the person said it",
+		),
 	}),
 );
 const basketInput = once(
@@ -129,6 +122,19 @@ const saveShopInput = once(
 		website: link.nullable().describe("https address of its home page, or null"),
 		shipping: chf.describe("Usual shipping cost in CHF"),
 		free_above: chf.nullable().describe("In CHF: shipping is free above it. Null if never"),
+		icon: icon
+			.nullable()
+			.optional()
+			.describe("An emoji, or the https address of the shop's own small square icon"),
+		split: z
+			.enum(["spent", "equal"])
+			.optional()
+			.describe("How shipping is shared: by amount spent (default), or equally"),
+		box: z
+			.object({ kg: kg.describe("Per box"), price: price.describe("In CHF, per box") })
+			.nullable()
+			.optional()
+			.describe("Only for whole boxes shared by weight. Otherwise everyone picks products"),
 	}),
 );
 const listProductsInput = once(
@@ -301,6 +307,14 @@ const describeProduct = ({
 	available: isAvailable,
 });
 
+const describeShop = ({ link: website, shipping, freeAbove, box, ...shop }: Shop) => ({
+	...shop,
+	website,
+	shipping_chf: inFrancs(shipping),
+	free_shipping_above_chf: freeAbove === null ? null : inFrancs(freeAbove),
+	box: box && { kg: box.kg, chf: inFrancs(box.price) },
+});
+
 const readOnly = { readOnlyHint: true };
 const change = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
 const addition = { ...change, idempotentHint: false };
@@ -401,26 +415,17 @@ function createServer(db: D1Database, actor: Actor): McpServer {
 		{
 			title: "Start an order",
 			description:
-				"The person becomes responsible for buying, paying upfront and handing out. Confirm the details with them.",
+				"The person becomes responsible for buying, paying upfront and handing out. Confirm the details with them. Shipping, and the box to share if any, are the shop's: see save_shop.",
 			inputSchema: startInput,
 			annotations: addition,
 		},
-		({ title, shop_id: shop, deadline, pickup, twint, shipping, split, box }) =>
+		({ title, shop_id: shop, deadline, pickup }) =>
 			answer(async () => {
-				const usual = (await getShops(db)).find(({ id }) => id === shop);
-				if (!usual) {
-					throw new AppError("shop_unknown");
-				}
 				const order = await startOrder(db, actor, {
-					title,
+					title: title ?? (await getShop(db, shop)).name,
 					shopId: shop,
 					deadline: fromSwissTime(deadline),
 					pickup,
-					twint,
-					split,
-					shipping: shipping === undefined ? usual.shipping : centimes(shipping),
-					freeAbove: usual.freeAbove,
-					box: box && { kg: box.kg, price: centimes(box.price) },
 				});
 				return summary(order, user);
 			}),
@@ -531,16 +536,7 @@ function createServer(db: D1Database, actor: Actor): McpServer {
 		},
 		() =>
 			answer(async () => ({
-				shops: (await getShops(db)).map(
-					({ id, name, link: website, shipping, freeAbove, products }) => ({
-						id,
-						name,
-						website,
-						shipping_chf: inFrancs(shipping),
-						free_shipping_above_chf: freeAbove === null ? null : inFrancs(freeAbove),
-						products,
-					}),
-				),
+				shops: (await getShops(db)).map(describeShop),
 			})),
 	);
 
@@ -548,23 +544,31 @@ function createServer(db: D1Database, actor: Actor): McpServer {
 		"save_shop",
 		{
 			title: "Add or change a shop",
-			description: "A place to order from: a web shop or a farm. Look up its shipping cost.",
+			description:
+				"A place to order from: a web shop or a farm. Look up its shipping cost. When changing one, what you leave out stays as it is.",
 			inputSchema: saveShopInput,
 			annotations: change,
 		},
-		({ shop_id: id, name, website, shipping, free_above: freeAbove }) =>
-			answer(() =>
-				saveShop(
-					db,
-					{
-						name,
-						link: website,
-						shipping: centimes(shipping),
-						freeAbove: freeAbove === null ? null : centimes(freeAbove),
-					},
-					id,
-				),
-			),
+		({ shop_id: id, name, website, shipping, free_above: freeAbove, icon: newIcon, split, box }) =>
+			answer(async () => {
+				const old = id ? await getShop(db, id) : null;
+				const newBox = box && { kg: box.kg, price: centimes(box.price) };
+				return describeShop(
+					await saveShop(
+						db,
+						{
+							name,
+							link: website,
+							shipping: centimes(shipping),
+							freeAbove: freeAbove === null ? null : centimes(freeAbove),
+							icon: newIcon === undefined ? (old?.icon ?? null) : newIcon,
+							split: split ?? old?.split ?? "spent",
+							box: newBox === undefined ? (old?.box ?? null) : newBox,
+						},
+						id,
+					),
+				);
+			}),
 	);
 
 	server.registerTool(

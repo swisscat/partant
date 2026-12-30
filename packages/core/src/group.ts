@@ -13,6 +13,17 @@ export interface Group {
 	members: Array<Member>;
 }
 
+/** Their own number, for the settings. */
+export const getTwint = (db: D1Database, userId: string): Promise<string | null> =>
+	db.prepare("SELECT twint FROM users WHERE id = ?").bind(userId).first<string>("twint");
+
+export async function saveTwint(db: D1Database, userId: string, twint: string): Promise<void> {
+	await db
+		.prepare("UPDATE users SET twint = ? WHERE id = ?")
+		.bind(twint || null, userId)
+		.run();
+}
+
 /** What an admin sees. */
 export async function getGroup(db: D1Database): Promise<Group> {
 	const [link, members] = await Promise.all([

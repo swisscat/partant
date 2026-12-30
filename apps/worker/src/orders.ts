@@ -6,11 +6,14 @@ import {
 	getIdeas,
 	getOrder,
 	getOrders,
+	getBackupTime,
 	getChoicesJson,
 	getShops,
+	getTwint,
 	MAX_KG,
 	MAX_LINES,
 	saveShop,
+	saveTwint,
 	startOrder,
 } from "@partant/core";
 import { env } from "cloudflare:workers";
@@ -31,6 +34,14 @@ export const link = z
 	.trim()
 	.max(500)
 	.regex(/^https:\/\/[^\s"'<>]+$/);
+/** An emoji, or the address of a small square picture. */
+export const icon = z.union([
+	z
+		.string()
+		.max(20)
+		.regex(/^\p{RGI_Emoji}$/v),
+	link,
+]);
 const guest = line(30).optional();
 const time = z.number().int().positive();
 
@@ -39,23 +50,18 @@ const shopValues = {
 	link: link.nullable(),
 	shipping: amount,
 	freeAbove: amount.nullable(),
+	icon: icon.nullable().default(null),
+	split: z.enum(["spent", "equal"]).default("spent"),
+	box: z.object({ kg, price }).nullable().default(null),
 };
 export const orderValues = {
 	title: line(60),
-	pickup: line(100),
-	twint: z
-		.string()
-		.trim()
-		.regex(/^\+?[\d ]{9,18}$/),
+	pickup: z.string().trim().max(100).default(""),
 };
 const startBody = z.object({
 	...orderValues,
 	shopId: id,
 	deadline: time,
-	shipping: amount,
-	freeAbove: amount.nullable(),
-	split: z.enum(["spent", "equal"]),
-	box: z.object({ kg, price }).optional(),
 });
 const product = z.object({
 	name: line(160),
@@ -113,6 +119,13 @@ const ideaBody = z.discriminatedUnion("type", [
 ]);
 const shopBody = z.object({ id: id.optional(), ...shopValues });
 const idBody = z.object({ id });
+/** Empty to remove it. */
+const twintBody = z.object({
+	twint: z
+		.string()
+		.trim()
+		.regex(/^(\+?[\d ]{9,18})?$/),
+});
 
 /** Orders, ideas, shops and their products. Returns null for any other request. */
 export async function handleOrders(
@@ -123,12 +136,14 @@ export async function handleOrders(
 	const actor = { user, via: "app" } as const;
 	if (request.method === "GET") {
 		if (pathname === "/api/home") {
-			const [orders, ideas, shops] = await Promise.all([
+			const [orders, ideas, shops, twint, backupAt] = await Promise.all([
 				getOrders(env.DB, user.id),
 				getIdeas(env.DB, user.id),
 				getShops(env.DB),
+				getTwint(env.DB, user.id),
+				user.isAdmin ? getBackupTime(env.DB) : null,
 			]);
-			return json({ user, orders, ideas, shops });
+			return json({ user, orders, ideas, shops, twint, backupAt });
 		}
 		const { searchParams } = new URL(request.url);
 		const wanted = id.safeParse(searchParams.get("id"));
@@ -167,6 +182,14 @@ export async function handleOrders(
 		case "/api/shops": {
 			const body = await readBody(request, shopBody);
 			return body ? json(await saveShop(env.DB, body, body.id)) : badRequest();
+		}
+		case "/api/twint": {
+			const body = await readBody(request, twintBody);
+			if (!body) {
+				return badRequest();
+			}
+			await saveTwint(env.DB, user.id, body.twint);
+			return json({ ok: true });
 		}
 		default:
 			return null;

@@ -1,4 +1,4 @@
-import type { Idea, Order } from "@partant/core/order-math";
+import type { Idea, Order, Shop } from "@partant/core/order-math";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { Change, HomeData } from "./api.ts";
 import { changeOrder, getHome, logIn } from "./api.ts";
@@ -6,6 +6,7 @@ import { Home, linkTo } from "./home.tsx";
 import { NewOrder } from "./new-order.tsx";
 import { OrderPage } from "./order.tsx";
 import { PullToRefresh, UpdateBanner } from "./refresh.tsx";
+import { ShopForm, ShopPage } from "./shop.tsx";
 import { Settings } from "./settings.tsx";
 import { ActionButton, mount, Page } from "./ui.tsx";
 
@@ -29,7 +30,7 @@ function Screen(props: {
 	onLogOut: () => void;
 }) {
 	const { data, hash, onData } = props;
-	const { user, orders, ideas, shops } = data;
+	const { user, orders, ideas, shops, twint } = data;
 	const setOrder = (order: Order) => {
 		const isKnown = orders.some(({ id }) => id === order.id);
 		onData({
@@ -42,20 +43,42 @@ function Screen(props: {
 	const [view = "", ...rest] = hash.split("-");
 	const id = rest.join("-");
 	if (view === "reglages") {
-		return <Settings user={user} onLogOut={props.onLogOut} />;
+		return <Settings user={user} twint={twint} onSaved={refresh} onLogOut={props.onLogOut} />;
 	}
 	if (view === "nouvelle") {
 		return (
 			<NewOrder
 				key={id}
 				shops={shops}
+				shopId={id}
 				idea={ideas.find((idea) => idea.id === id)}
 				onStarted={async (order) => {
-					// The shop may be new, and the idea gone.
+					// The idea may be gone.
 					await refresh();
 					location.hash = linkTo(order);
 				}}
 			/>
+		);
+	}
+	if (view === "lieu") {
+		const shop = shops.find((other) => other.id === id);
+		const onSaved = async (saved: Shop) => {
+			await refresh();
+			location.hash = `lieu-${saved.id}`;
+		};
+		if (id === "nouveau") {
+			return (
+				<Page title="Nouveau lieu" isInner>
+					<ShopForm onSaved={onSaved} />
+				</Page>
+			);
+		}
+		return shop ? (
+			<ShopPage key={id} shop={shop} onSaved={onSaved} />
+		) : (
+			<Page title="Lieu introuvable" isInner>
+				<p />
+			</Page>
 		);
 	}
 	if (view === "commande") {
@@ -68,6 +91,10 @@ function Screen(props: {
 				change={async (change: Change) => {
 					try {
 						setOrder(await changeOrder(order.id, change));
+						if (change.type === "ask") {
+							// They may have just entered their TWINT number, which the settings show.
+							comeBack();
+						}
 					} catch (error) {
 						comeBack();
 						throw error;
