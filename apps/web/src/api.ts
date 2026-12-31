@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
 	group_full: "Le groupe est complet.",
 	name_invalid: "Entrez un prénom, avec des lettres seulement.",
 	name_taken:
-		"Ce prénom est déjà pris. Si c’est le vôtre, touchez-le dans la liste. Sinon, ajoutez une initiale.",
+		"Ce prénom est déjà pris. Si c’est le vôtre, touchez-le plus bas, ou utilisez votre lien personnel si vous gérez le groupe. Sinon, ajoutez une initiale.",
 	member_busy:
 		"Cette personne participe à une commande en cours. Terminez-la ou annulez-la d’abord.",
 	order_unknown: "Cette commande n’existe plus.",

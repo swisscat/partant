@@ -63,7 +63,10 @@ export function Welcome({ token, onDone }: { token: string; onDone: Done }) {
 					))}
 				</section>
 			)}
-			<p class="muted">Vous gérez le groupe ? Utilisez votre lien personnel.</p>
+			<p class="muted">
+				Vous gérez le groupe ? Votre prénom n’est pas dans la liste :{" "}
+				<a href="/acces">utilisez un lien personnel</a>.
+			</p>
 		</>
 	);
 }
