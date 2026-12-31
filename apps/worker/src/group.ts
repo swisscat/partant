@@ -1,5 +1,5 @@
 import type { User } from "@partant/core";
-import { createRecovery, getGroup, removeMember, replaceLink } from "@partant/core";
+import { getGroup, removeMember, replaceLink } from "@partant/core";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { badRequest, json, readBody } from "./http.ts";
@@ -28,15 +28,12 @@ export async function handleGroup(
 		await replaceLink(env.DB);
 		return json(await getGroup(env.DB));
 	}
-	if (pathname !== "/api/group/recovery" && pathname !== "/api/group/remove") {
+	if (pathname !== "/api/group/remove") {
 		return null;
 	}
 	const body = await readBody(request, memberBody);
 	if (!body) {
 		return badRequest();
-	}
-	if (pathname === "/api/group/recovery") {
-		return json({ token: await createRecovery(env.DB, body.userId) });
 	}
 	await removeMember(env.DB, body.userId);
 	return json(await getGroup(env.DB));

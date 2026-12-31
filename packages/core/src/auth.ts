@@ -9,7 +9,6 @@ export interface User {
 
 /** Limits the damage if the group link spreads. */
 export const MAX_MEMBERS = 100;
-export const INVITATION_SECONDS = 24 * 60 * 60;
 export const SESSION_SECONDS = 180 * 24 * 60 * 60;
 
 /** A secret of 256 bits. */
@@ -31,16 +30,14 @@ function cleanName(name: string): string {
 
 const isLinkValid = "EXISTS (SELECT 1 FROM group_link WHERE token = ?1)";
 
-/** For someone who comes back: whoever has the group link can say who they are. Admins need a personal link. */
+/** For someone who comes back: whoever has the group link can say who they are. */
 export async function getNames(
 	db: D1Database,
 	link: string,
 ): Promise<Array<{ id: string; displayName: string }>> {
 	const [valid, members] = await db.batch([
 		db.prepare(`SELECT 1 WHERE ${isLinkValid}`).bind(link),
-		db.prepare(
-			"SELECT id, display_name AS displayName FROM users WHERE is_admin = 0 ORDER BY name_key",
-		),
+		db.prepare("SELECT id, display_name AS displayName FROM users ORDER BY name_key"),
 	]);
 	if (!valid?.results.length) {
 		throw new AppError("link_invalid");
@@ -97,7 +94,7 @@ export async function rejoin(db: D1Database, link: string, userId: string): Prom
 		db
 			.prepare(
 				`INSERT INTO sessions (token_hash, user_id, expires_at)
-				 SELECT ?2, id, ?3 FROM users WHERE id = ?4 AND is_admin = 0 AND ${isLinkValid}`,
+				 SELECT ?2, id, ?3 FROM users WHERE id = ?4 AND ${isLinkValid}`,
 			)
 			.bind(link, await hashToken(token), now + SESSION_SECONDS * 1000, userId),
 	]);

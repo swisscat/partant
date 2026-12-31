@@ -1,4 +1,4 @@
-import { hashToken, INVITATION_SECONDS, newToken } from "./auth.ts";
+import { newToken } from "./auth.ts";
 import { AppError } from "./errors.ts";
 
 export interface Member {
@@ -52,27 +52,6 @@ const setLink = (db: D1Database): D1PreparedStatement =>
 /** The former link stops working at once. Accounts already created are not affected. */
 export async function replaceLink(db: D1Database): Promise<void> {
 	await setLink(db).run();
-}
-
-/** A personal link that logs into an existing account, for admins. Replaces unused ones for the same person. */
-export async function createRecovery(db: D1Database, userId: string): Promise<string> {
-	const member = await db
-		.prepare("SELECT display_name AS name FROM users WHERE id = ?")
-		.bind(userId)
-		.first<string>("name");
-	if (member === null) {
-		throw new AppError("member_unknown");
-	}
-	const token = newToken();
-	await db.batch([
-		db.prepare("DELETE FROM invitations WHERE user_id = ?").bind(userId),
-		db
-			.prepare(
-				"INSERT INTO invitations (token_hash, user_id, display_name, expires_at) VALUES (?, ?, ?, ?)",
-			)
-			.bind(await hashToken(token), userId, member, Date.now() + INVITATION_SECONDS * 1000),
-	]);
-	return token;
 }
 
 /**
