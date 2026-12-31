@@ -14,7 +14,7 @@ Someone starts an order, the neighbours join in, and Partant works out who takes
 - **A crate to share**, such as 20 kg of oranges. Everyone says how much they want, and how much they would accept to
   fill the crate.
 - **From order to pickup**: final prices, shares, payments by TWINT between neighbours, and who has collected.
-- **No password**: one link for the group, then your face, your finger or your phone's code.
+- **No password**: one link for the group, then your first name.
 - **On the phone**: a web app installed from the browser, on iPhone and Android. In French.
 - **With Claude**: each neighbour can connect their own, to fill a basket or a shop's product list.
 

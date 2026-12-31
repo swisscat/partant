@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       name:
-        description: "First name. A new name creates an admin. An existing one, written exactly as in the app, gets a new passkey, and stays as it is."
+        description: "First name. A new name creates an admin. An existing one, written exactly as in the app, logs in again, and stays as it is."
         required: true
       code:
         description: "Code shown on the page (not the link)"

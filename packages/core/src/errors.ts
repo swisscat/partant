@@ -6,7 +6,6 @@ export type ErrorCode =
 	| "name_taken"
 	| "member_unknown"
 	| "member_busy"
-	| "passkey_rejected"
 	| "order_unknown"
 	| "order_closed"
 	| "order_changed"

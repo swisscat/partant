@@ -1,8 +1,9 @@
 import type { Idea, Order, Shop } from "@partant/core/order-math";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { Change, HomeData } from "./api.ts";
-import { changeOrder, getHome, logIn } from "./api.ts";
+import { changeOrder, getHome } from "./api.ts";
 import { Home, linkTo } from "./home.tsx";
+import { LogIn } from "./log-in.tsx";
 import { NewOrder } from "./new-order.tsx";
 import { OrderPage } from "./order.tsx";
 import { PullToRefresh, UpdateBanner } from "./refresh.tsx";
@@ -172,15 +173,7 @@ function Partant() {
 			<Page title="Qui est partant ?">
 				<div class="stack">
 					<p>Les commandes groupées du quartier.</p>
-					<ActionButton
-						action={async () => {
-							await logIn();
-							await load();
-						}}
-					>
-						Se connecter
-					</ActionButton>
-					<p class="muted">Pas encore membre ? Ouvrez le lien partagé dans votre groupe.</p>
+					<LogIn onDone={load} />
 				</div>
 			</Page>
 		);

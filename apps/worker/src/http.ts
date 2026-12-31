@@ -1,19 +1,17 @@
-import type { RelyingParty } from "@partant/core";
 import type { z } from "zod";
 
 // The __Host- prefix makes the browser insist on Secure, Path=/ and no Domain.
 export const SESSION_COOKIE = "__Host-session";
-export const CHALLENGE_COOKIE = "__Host-challenge";
 
 export const APP_HOST = "partant.swisscat.workers.dev";
 export const APP_ORIGIN = `https://${APP_HOST}`;
 
 const MAX_BODY_LENGTH = 65_536;
 
-/** Passkeys belong to the live address. `npm run dev` uses localhost, which never reaches production. */
-export const relyingParty = (request: Request): RelyingParty => {
+/** Where our own pages are. `npm run dev` uses localhost, which never reaches production. */
+export const ownOrigin = (request: Request): string => {
 	const { hostname, origin } = new URL(request.url);
-	return hostname === "localhost" ? { id: hostname, origin } : { id: APP_HOST, origin: APP_ORIGIN };
+	return hostname === "localhost" ? origin : APP_ORIGIN;
 };
 
 export const json = (body: unknown, status = 200, cookie?: string): Response => {

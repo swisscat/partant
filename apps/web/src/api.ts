@@ -1,5 +1,4 @@
 import type { Choice, Idea, Order, Shop } from "@partant/core/order-math";
-import { askPasskey, createPasskey } from "./passkeys.ts";
 
 export interface User {
 	id: string;
@@ -17,7 +16,8 @@ const MESSAGES: Record<string, string> = {
 	invitation_invalid: "Ce lien n’est pas encore activé, a déjà servi ou a expiré.",
 	group_full: "Le groupe est complet.",
 	name_invalid: "Entrez un prénom, avec des lettres seulement.",
-	name_taken: "Ce prénom est déjà pris. Ajoutez une initiale, par exemple.",
+	name_taken:
+		"Ce prénom est déjà pris. Si c’est le vôtre, touchez-le dans la liste. Sinon, ajoutez une initiale.",
 	member_busy:
 		"Cette personne participe à une commande en cours. Terminez-la ou annulez-la d’abord.",
 	order_unknown: "Cette commande n’existe plus.",
@@ -38,7 +38,6 @@ const MESSAGES: Record<string, string> = {
 	bad_request: "Vérifiez ce que vous avez entré.",
 	member_unknown: "Cette personne n’est plus dans le groupe.",
 	unauthorized: "Reconnectez-vous.",
-	passkey_rejected: "La confirmation a été refusée. Réessayez.",
 	too_many_requests: "Trop d’essais. Attendez une minute.",
 };
 
@@ -74,22 +73,14 @@ const post = <T>(path: string, body: object = {}): Promise<T> =>
 		body: JSON.stringify(body),
 	});
 
-export async function logIn(): Promise<void> {
-	const credential = await askPasskey(() => post("/api/login/options"));
-	await post("/api/login", { credential });
-}
-
 /** With the group link. */
-export async function join(token: string, name: string): Promise<void> {
-	const credential = await createPasskey(() => post("/api/join/options", { token, name }));
-	await post("/api/register", { credential });
-}
+export const join = (token: string, name: string) => post("/api/join", { token, name });
+export const getNames = (token: string) =>
+	post<Array<Pick<User, "id" | "displayName">>>("/api/join/names", { token });
+export const rejoin = (token: string, userId: string) => post("/api/join/again", { token, userId });
 
 /** With a personal link. */
-export async function acceptInvitation(token: string): Promise<void> {
-	const credential = await createPasskey(() => post("/api/invitations/options", { token }));
-	await post("/api/register", { credential });
-}
+export const acceptInvitation = (token: string) => post("/api/invitations", { token });
 
 export const logOut = () => post("/api/logout");
 
