@@ -81,11 +81,7 @@ function Access() {
 	return (
 		<Page title="Préparer un accès">
 			<div class="stack">
-				<p>
-					Pour la personne qui gère le groupe. Si vous êtes encore connecté·e ailleurs, allez-y dans
-					Réglages, Membres, votre prénom, puis « Connecter un autre appareil ».
-				</p>
-				<p>Sinon, préparez un lien ici. Il ne marche qu’une fois activé sur GitHub.</p>
+				<p>Pour la personne qui gère le groupe. Le lien ne marche qu’une fois activé sur GitHub.</p>
 				<ActionButton
 					action={() => {
 						location.hash = `${NEW}${newToken()}`;

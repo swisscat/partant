@@ -12,10 +12,10 @@ Last updated: 2026-12-31
 - Backups: every night, an encrypted copy goes to `partant-backups`, then is restored into an empty database and
   compared. GitHub emails the owner if it fails.
 
-- The group link is enough: a first name to join, or one's name in the list to come back, for 180 days. Admins log in
-  with a personal link instead. No passkeys since 2026-12-31: see [the decision](decisions/0003-group-link.md). Names are
+- The group link is enough: a first name to join, or one's name in the list to come back, for 180 days, admins
+  included. No passkeys since 2026-12-31: see [the decision](decisions/0003-group-link.md). Names are
   unique whatever the accents and capitals.
-- Admins see the group link, replace it, create a personal link for an admin, and remove people.
+- Admins see the group link, replace it, and remove people.
   Removing really deletes the account and replaces the group link. Neither an admin nor their access can be removed there.
 
 - Installable, with help for each phone on the home page. It opens at once from a saved copy (`apps/web/public/sw.js`),
@@ -32,7 +32,7 @@ Last updated: 2026-12-31
 - `orders.twint` (0004), `passkeys` and `auth_challenges` are no longer used: a later migration can remove them.
 - Public repository, under the MIT licence.
 
-## First admin, or no admin can log in
+## First admin, or nobody has the group link
 
 1. On the phone, open `https://partant.swisscat.workers.dev/acces`, tap **Préparer un lien**, and copy the code. Keep the
    page open.

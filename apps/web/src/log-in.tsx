@@ -63,10 +63,6 @@ export function Welcome({ token, onDone }: { token: string; onDone: Done }) {
 					))}
 				</section>
 			)}
-			<p class="muted">
-				Vous gérez le groupe ? Votre prénom n’est pas dans la liste :{" "}
-				<a href="/acces">utilisez un lien personnel</a>.
-			</p>
 		</>
 	);
 }
@@ -110,13 +106,7 @@ export function LogIn({ onDone }: { onDone: Done }) {
 				}
 			}}
 		>
-			<Field
-				id="link"
-				label="Collez le lien du groupe, ou votre lien personnel"
-				value={text}
-				onChange={setText}
-				required
-			/>
+			<Field id="link" label="Collez le lien du groupe" value={text} onChange={setText} required />
 			<p class="muted">Il se trouve dans la discussion de votre groupe.</p>
 		</ActionForm>
 	);

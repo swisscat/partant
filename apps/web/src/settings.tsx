@@ -1,39 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Group, User } from "./api.ts";
-import { createRecovery, getGroup, logOut, removeMember, replaceLink, saveTwint } from "./api.ts";
+import { getGroup, logOut, removeMember, replaceLink, saveTwint } from "./api.ts";
 import { InstallPanel } from "./install.tsx";
 import { ActionButton, ActionForm, ConfirmButton, Field, LinkField, Page } from "./ui.tsx";
 
 function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group) => void }) {
-	const [link, setLink] = useState("");
 	if (member.isAdmin) {
 		return (
 			<li>
-				<details>
-					<summary>
-						{member.displayName} <span class="muted">gère le groupe</span>
-					</summary>
-					<div class="stack">
-						<p>Le lien du groupe ne permet pas de se connecter à ce compte.</p>
-						{link ? (
-							<LinkField
-								label={`Lien personnel de ${member.displayName}, valable une fois pendant 24 heures`}
-								url={link}
-								text="Voici votre accès à Partant. Gardez ce lien pour vous."
-							/>
-						) : (
-							<ActionButton
-								quiet
-								action={async () => {
-									const { token } = await createRecovery(member.id);
-									setLink(`${location.origin}/acces#${token}`);
-								}}
-							>
-								Connecter un autre appareil
-							</ActionButton>
-						)}
-					</div>
-				</details>
+				<p>
+					<b>{member.displayName}</b> <span class="muted">gère le groupe</span>
+				</p>
 			</li>
 		);
 	}
@@ -78,8 +55,8 @@ function GroupPanel() {
 				{group.link ? (
 					<>
 						<p>
-							Toute personne qui a ce lien peut rejoindre le groupe, ou s’y connecter au nom d’un
-							membre. Ne le partagez qu’avec vos voisins.
+							Toute personne qui a ce lien peut rejoindre le groupe, ou s’y connecter au nom de
+							n’importe quel membre, vous compris. Ne le partagez qu’avec vos voisins.
 						</p>
 						<LinkField
 							label="Lien à partager"

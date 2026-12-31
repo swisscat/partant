@@ -82,15 +82,17 @@ describe("the group link", () => {
 		await join(link, "Léa");
 		const names = await post("/api/join/names", { token: link });
 		const id = await findMember();
-		expect(await names.json()).toEqual([{ id, displayName: "Léa" }]);
+		expect(await names.json()).toEqual([
+			{ id: ADMIN, displayName: "Camille" },
+			{ id, displayName: "Léa" },
+		]);
 		expect(await whoIs(await rejoin(link, id))).toEqual({ id, displayName: "Léa", isAdmin: false });
 	});
 
-	it("never gives an admin's account", async () => {
+	it("lets an admin come back too, and nobody unknown", async () => {
 		const { link } = await startGroup();
-		const response = await rejoin(link, ADMIN);
-		expect(await errorOf(response)).toBe("403 member_unknown");
-		expect(response.headers.get("set-cookie")).toBeNull();
+		expect(await whoIs(await rejoin(link, ADMIN))).toMatchObject({ id: ADMIN, isAdmin: true });
+		expect(await errorOf(await rejoin(link, crypto.randomUUID()))).toBe("403 member_unknown");
 	});
 
 	it("gives nothing once replaced", async () => {
@@ -166,27 +168,18 @@ describe("looking after the group", () => {
 		const { link } = await startGroup();
 		const cookie = cookieOf(await join(link, "Léa"));
 		expect((await get("/api/group", cookie)).status).toBe(403);
-		for (const path of ["/api/group/link", "/api/group/recovery", "/api/group/remove"]) {
+		for (const path of ["/api/group/link", "/api/group/remove"]) {
 			expect((await post(path, { userId: ADMIN }, { cookie })).status).toBe(403);
 			expect((await post(path, { userId: ADMIN })).status).toBe(401);
 		}
 	});
 
-	it("gives an admin a personal link for another device", async () => {
-		const { cookie } = await startGroup();
-		const created = await post("/api/group/recovery", { userId: ADMIN }, { cookie });
-		const { token } = await created.json<{ token: string }>();
-		expect(await whoIs(await accept(token))).toMatchObject({ id: ADMIN, isAdmin: true });
-		expect(await errorOf(await accept(token))).toBe("403 invitation_invalid");
-	});
-
 	it("keeps an ordinary account ordinary, even with a personal link", async () => {
-		const { cookie, link } = await startGroup();
+		const { link } = await startGroup();
 		await join(link, "Léa");
 		const id = await findMember();
-		const created = await post("/api/group/recovery", { userId: id }, { cookie });
-		const { token } = await created.json<{ token: string }>();
-		expect(await whoIs(await accept(token))).toEqual({ id, displayName: "Léa", isAdmin: false });
+		await saveInvitation("again", id ?? "", "Léa", Date.now() + 60_000);
+		expect(await whoIs(await accept("again"))).toEqual({ id, displayName: "Léa", isAdmin: false });
 	});
 
 	it("really deletes someone, and replaces the link they knew", async () => {
