@@ -4,14 +4,7 @@ import { AppError, checkDatabase, findSessionUser, findUser } from "@partant/cor
 import { handleAuth } from "./auth.ts";
 import { handleGroup } from "./group.ts";
 import { handleOrders } from "./orders.ts";
-import {
-	APP_ORIGIN,
-	isRateLimited,
-	json,
-	readCookie,
-	relyingParty,
-	SESSION_COOKIE,
-} from "./http.ts";
+import { APP_ORIGIN, isRateLimited, json, readCookie, ownOrigin, SESSION_COOKIE } from "./http.ts";
 import { handleMcp } from "./mcp.ts";
 import { areClaudeCallbacks, connectionProps, handleConsent, SCOPE } from "./oauth.ts";
 
@@ -32,7 +25,7 @@ async function handle(request: Request, env: AppEnv): Promise<Response> {
 		return json({ ok: true });
 	}
 	// Refuses changes sent from another website, which would carry the session cookie.
-	if (request.method !== "GET" && request.headers.get("origin") !== relyingParty(request).origin) {
+	if (request.method !== "GET" && request.headers.get("origin") !== ownOrigin(request)) {
 		return json({ error: "wrong_origin" }, 403);
 	}
 	const authResponse = await handleAuth(request, pathname);

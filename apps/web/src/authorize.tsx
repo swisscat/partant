@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { User } from "./api.ts";
-import { ApiError, approveConnection, getConnection, logIn } from "./api.ts";
+import { ApiError, approveConnection, getConnection } from "./api.ts";
+import { LogIn } from "./log-in.tsx";
 import { ActionButton, messageOf, mount, Page } from "./ui.tsx";
 
 type View =
@@ -32,14 +33,7 @@ function Authorize() {
 			<Page title="Connecter Claude">
 				<div class="stack">
 					<p>Connectez-vous d’abord.</p>
-					<ActionButton
-						action={async () => {
-							await logIn();
-							await load();
-						}}
-					>
-						Se connecter
-					</ActionButton>
+					<LogIn onDone={load} />
 				</div>
 			</Page>
 		);

@@ -14,8 +14,8 @@ if ! [[ "$INVITE_CODE" =~ ^[0-9a-f]{64}$ ]]; then
 	exit 1
 fi
 
-# A new link replaces unused ones for the same person. For an existing account it only adds a passkey: whether
-# that account is an admin does not change. A new name creates an admin.
+# A new link replaces unused ones for the same person. For an existing account it only logs in: whether that
+# account is an admin does not change. A new name creates an admin.
 body=$(jq -n --arg name "$INVITE_NAME" --arg code "$INVITE_CODE" --arg id "$(cat /proc/sys/kernel/random/uuid)" '{
 	batch: [
 		{ sql: "DELETE FROM invitations WHERE display_name = ? COLLATE NOCASE", params: [$name] },

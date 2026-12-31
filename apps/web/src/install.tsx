@@ -53,7 +53,7 @@ export function InstallPanel() {
 			{!canAsk && isApple && (
 				<p>
 					Dans Safari, touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite Partant
-					depuis son icône et connectez-vous si besoin.
+					depuis son icône et collez-y le lien du groupe.
 				</p>
 			)}
 			{!canAsk && !isApple && (

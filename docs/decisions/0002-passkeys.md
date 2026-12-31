@@ -1,6 +1,6 @@
 # 2. Log in with a passkey
 
-Date: 2026-12-29. Status: accepted.
+Date: 2026-12-29. Status: replaced by [3](0003-group-link.md).
 
 **Decision.** A neighbour opens the group link, gives a first name and confirms with Face ID or a fingerprint.
 

@@ -54,7 +54,7 @@ export async function replaceLink(db: D1Database): Promise<void> {
 	await setLink(db).run();
 }
 
-/** A personal link that adds a passkey to an existing account. Replaces unused ones for the same person. */
+/** A personal link that logs into an existing account, for admins. Replaces unused ones for the same person. */
 export async function createRecovery(db: D1Database, userId: string): Promise<string> {
 	const member = await db
 		.prepare("SELECT display_name AS name FROM users WHERE id = ?")
@@ -101,6 +101,7 @@ export async function removeMember(db: D1Database, userId: string): Promise<void
 	await db.batch([
 		...[
 			"DELETE FROM sessions WHERE user_id = ?",
+			// Left from when people logged in with passkeys. A later migration can remove the table.
 			"DELETE FROM passkeys WHERE user_id = ?",
 			"DELETE FROM invitations WHERE user_id = ?",
 			"DELETE FROM idea_votes WHERE user_id = ?1 OR idea_id IN (SELECT id FROM ideas WHERE user_id = ?1)",

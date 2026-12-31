@@ -1,23 +1,5 @@
-import type {
-	AuthenticationResponseJSON,
-	PublicKeyCredentialCreationOptionsJSON,
-	PublicKeyCredentialRequestOptionsJSON,
-	RegistrationResponseJSON,
-} from "@simplewebauthn/server";
-import {
-	generateAuthenticationOptions,
-	generateRegistrationOptions,
-	verifyAuthenticationResponse,
-	verifyRegistrationResponse,
-} from "@simplewebauthn/server";
 import { AppError } from "./errors.ts";
 import { nameKey } from "./text.ts";
-
-/** The site passkeys belong to. `id` is the host name, `origin` the full address. */
-export interface RelyingParty {
-	id: string;
-	origin: string;
-}
 
 export interface User {
 	id: string;
@@ -25,17 +7,10 @@ export interface User {
 	isAdmin: boolean;
 }
 
-/** What a browser sends back, for a login or a registration. */
-export type PasskeyResponse = AuthenticationResponseJSON & RegistrationResponseJSON;
-
 /** Limits the damage if the group link spreads. */
 export const MAX_MEMBERS = 100;
 export const INVITATION_SECONDS = 24 * 60 * 60;
-export const CHALLENGE_SECONDS = 5 * 60;
 export const SESSION_SECONDS = 180 * 24 * 60 * 60;
-
-/** ES256 and RS256: what phones and other common passkey providers use. */
-const ALGORITHMS = [-7, -257];
 
 /** A secret of 256 bits. */
 export const newToken = (): string =>
@@ -46,46 +21,6 @@ export async function hashToken(token: string): Promise<string> {
 	return new Uint8Array(digest).toHex();
 }
 
-interface Challenge {
-	purpose: "login" | "join" | "invitation";
-	/** The group link, or the hash of a personal one. */
-	link: string | null;
-	userId: string | null;
-	displayName: string | null;
-}
-
-async function saveChallenge(
-	db: D1Database,
-	challenge: string,
-	{ purpose, link, userId, displayName }: Challenge,
-): Promise<void> {
-	const now = Date.now();
-	await db.batch([
-		db.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").bind(now),
-		db
-			.prepare(
-				`INSERT INTO auth_challenges (challenge, purpose, link, user_id, display_name, expires_at)
-				 VALUES (?, ?, ?, ?, ?, ?)`,
-			)
-			.bind(challenge, purpose, link, userId, displayName, now + CHALLENGE_SECONDS * 1000),
-	]);
-}
-
-/** Each challenge works once, whether or not the attempt then succeeds. */
-async function useChallenge(db: D1Database, challenge: string): Promise<Challenge> {
-	const saved = await db
-		.prepare(
-			`DELETE FROM auth_challenges WHERE challenge = ? AND expires_at > ?
-			 RETURNING purpose, link, user_id AS userId, display_name AS displayName`,
-		)
-		.bind(challenge, Date.now())
-		.first<Challenge>();
-	if (!saved) {
-		throw new AppError("passkey_rejected");
-	}
-	return saved;
-}
-
 function cleanName(name: string): string {
 	const displayName = name.trim().replaceAll(/\s+/g, " ").normalize("NFC");
 	if (!/^\p{L}[\p{L} .'’-]{0,29}$/u.test(displayName)) {
@@ -94,225 +29,115 @@ function cleanName(name: string): string {
 	return displayName;
 }
 
-async function registrationOptions(
-	rp: RelyingParty,
-	userId: string,
-	displayName: string,
-	existing: Array<{ id: string }>,
-): Promise<PublicKeyCredentialCreationOptionsJSON> {
-	return generateRegistrationOptions({
-		rpName: "Partant",
-		rpID: rp.id,
-		userID: new TextEncoder().encode(userId),
-		userName: displayName,
-		userDisplayName: displayName,
-		excludeCredentials: existing,
-		// Discoverable, so logging in needs no name. Always asks for the face, the finger or the phone's code.
-		authenticatorSelection: { residentKey: "required", userVerification: "required" },
-		supportedAlgorithmIDs: ALGORITHMS,
-	});
-}
+const isLinkValid = "EXISTS (SELECT 1 FROM group_link WHERE token = ?1)";
 
-/** First step for a neighbour who opened the group link. */
-export async function startJoin(
+/** For someone who comes back: whoever has the group link can say who they are. Admins need a personal link. */
+export async function getNames(
 	db: D1Database,
-	rp: RelyingParty,
 	link: string,
-	name: string,
-): Promise<PublicKeyCredentialCreationOptionsJSON> {
-	const displayName = cleanName(name);
-	const state = await db
-		.prepare(
-			`SELECT EXISTS (SELECT 1 FROM group_link WHERE token = ?1) AS isValid,
-			   EXISTS (SELECT 1 FROM users WHERE name_key = ?2) AS isTaken,
-			   (SELECT count(*) FROM users) AS members`,
-		)
-		.bind(link, nameKey(displayName))
-		.first<{ isValid: number; isTaken: number; members: number }>();
-	if (!state?.isValid) {
+): Promise<Array<{ id: string; displayName: string }>> {
+	const [valid, members] = await db.batch([
+		db.prepare(`SELECT 1 WHERE ${isLinkValid}`).bind(link),
+		db.prepare(
+			"SELECT id, display_name AS displayName FROM users WHERE is_admin = 0 ORDER BY name_key",
+		),
+	]);
+	if (!valid?.results.length) {
 		throw new AppError("link_invalid");
 	}
-	if (state.isTaken) {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the columns selected above
+	return (members?.results ?? []) as Array<{ id: string; displayName: string }>;
+}
+
+/** Two people may choose the same name at the same time. */
+function refuseTakenName(error: unknown): never {
+	if (String(error).includes("UNIQUE constraint failed: users.name_key")) {
 		throw new AppError("name_taken");
 	}
-	if (state.members >= MAX_MEMBERS) {
-		throw new AppError("group_full");
-	}
+	throw error;
+}
+
+/** Creates an account with the group link, and returns a session token. */
+export async function join(db: D1Database, link: string, name: string): Promise<string> {
+	const displayName = cleanName(name);
 	const userId = crypto.randomUUID();
-	const options = await registrationOptions(rp, userId, displayName, []);
-	await saveChallenge(db, options.challenge, { purpose: "join", link, userId, displayName });
-	return options;
-}
-
-/** First step for someone who opened a personal link. */
-export async function startInvitation(
-	db: D1Database,
-	rp: RelyingParty,
-	token: string,
-): Promise<PublicKeyCredentialCreationOptionsJSON> {
-	const link = await hashToken(token);
-	const invitation = await db
-		.prepare(
-			`SELECT user_id AS userId, display_name AS displayName FROM invitations
-			 WHERE token_hash = ? AND expires_at > ?`,
-		)
-		.bind(link, Date.now())
-		.first<{ userId: string; displayName: string }>();
-	if (!invitation) {
-		throw new AppError("invitation_invalid");
-	}
-	const { userId, displayName } = invitation;
-	const { results } = await db
-		.prepare("SELECT credential_id AS id FROM passkeys WHERE user_id = ?")
-		.bind(userId)
-		.all<{ id: string }>();
-	const options = await registrationOptions(rp, userId, displayName, results);
-	await saveChallenge(db, options.challenge, { purpose: "invitation", link, userId, displayName });
-	return options;
-}
-
-/** Second step for both: creates the account if needed, saves the passkey, and returns a session token. */
-export async function finishRegistration(
-	db: D1Database,
-	rp: RelyingParty,
-	challenge: string,
-	response: RegistrationResponseJSON,
-): Promise<string> {
-	const { purpose, link, userId, displayName } = await useChallenge(db, challenge);
-	if (purpose === "login" || displayName === null) {
-		throw new AppError("passkey_rejected");
-	}
-	const { registrationInfo } = await verifyRegistrationResponse({
-		response,
-		expectedChallenge: challenge,
-		expectedOrigin: rp.origin,
-		expectedRPID: rp.id,
-		requireUserVerification: true,
-		supportedAlgorithmIDs: ALGORITHMS,
-	}).catch(() => {
-		throw new AppError("passkey_rejected");
-	});
-	if (!registrationInfo) {
-		throw new AppError("passkey_rejected");
-	}
-	const { credential } = registrationInfo;
 	const token = newToken();
 	const now = Date.now();
-
-	// One transaction. The passkey is only saved if its link still works, and the rest only if the passkey was, so
-	// a link replaced or used in the meantime gives nothing.
-	const isJoin = purpose === "join";
-	const createUser = isJoin
-		? db
+	// One transaction, so a link replaced in the meantime gives nothing.
+	const [state, created] = await db
+		.batch<{ isValid: number }>([
+			db.prepare(`SELECT ${isLinkValid} AS isValid`).bind(link),
+			db
 				.prepare(
 					`INSERT INTO users (id, display_name, created_at, name_key)
-					 SELECT ?1, ?2, ?3, ?6 WHERE EXISTS (SELECT 1 FROM group_link WHERE token = ?4)
-					   AND (SELECT count(*) FROM users) < ?5`,
+					 SELECT ?2, ?3, ?4, ?5 WHERE ${isLinkValid} AND (SELECT count(*) FROM users) < ?6`,
 				)
-				.bind(userId, displayName, now, link, MAX_MEMBERS, nameKey(displayName))
-		: db
+				.bind(link, userId, displayName, now, nameKey(displayName), MAX_MEMBERS),
+			db
+				.prepare(
+					`INSERT INTO sessions (token_hash, user_id, expires_at)
+					 SELECT ?1, id, ?2 FROM users WHERE id = ?3`,
+				)
+				.bind(await hashToken(token), now + SESSION_SECONDS * 1000, userId),
+		])
+		.catch(refuseTakenName);
+	if (!created?.meta.changes) {
+		throw new AppError(state?.results[0]?.isValid ? "group_full" : "link_invalid");
+	}
+	return token;
+}
+
+/** Lets someone back into their account with the group link, and returns a session token. */
+export async function rejoin(db: D1Database, link: string, userId: string): Promise<string> {
+	const token = newToken();
+	const now = Date.now();
+	const [state, , created] = await db.batch<{ isValid: number }>([
+		db.prepare(`SELECT ${isLinkValid} AS isValid`).bind(link),
+		db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+		db
+			.prepare(
+				`INSERT INTO sessions (token_hash, user_id, expires_at)
+				 SELECT ?2, id, ?3 FROM users WHERE id = ?4 AND is_admin = 0 AND ${isLinkValid}`,
+			)
+			.bind(link, await hashToken(token), now + SESSION_SECONDS * 1000, userId),
+	]);
+	if (!created?.meta.changes) {
+		throw new AppError(state?.results[0]?.isValid ? "member_unknown" : "link_invalid");
+	}
+	return token;
+}
+
+/** Uses up a personal link: creates the account if needed, and returns a session token. */
+export async function acceptInvitation(db: D1Database, secret: string): Promise<string> {
+	const link = await hashToken(secret);
+	const token = newToken();
+	const now = Date.now();
+	const name = await db
+		.prepare("SELECT display_name AS name FROM invitations WHERE token_hash = ?")
+		.bind(link)
+		.first<string>("name");
+	// One transaction, so the link works only once.
+	const [, created] = await db
+		.batch([
+			db
 				.prepare(
 					`INSERT INTO users (id, display_name, created_at, is_admin, name_key)
 					 SELECT user_id, display_name, ?1, is_admin, ?3 FROM invitations
 					 WHERE token_hash = ?2 AND expires_at > ?1 AND user_id NOT IN (SELECT id FROM users)`,
 				)
-				.bind(now, link, nameKey(displayName));
-	const allowed = isJoin
-		? "EXISTS (SELECT 1 FROM group_link WHERE token = ?6)"
-		: "EXISTS (SELECT 1 FROM invitations WHERE token_hash = ?6 AND expires_at > ?5)";
-	const [, saved] = await db
-		.batch([
-			createUser,
-			db
-				.prepare(
-					`INSERT INTO passkeys (credential_id, user_id, public_key, counter, created_at)
-					 SELECT ?1, id, ?2, ?3, ?5 FROM users WHERE id = ?4 AND ${allowed}`,
-				)
-				.bind(credential.id, credential.publicKey, credential.counter, userId, now, link),
+				.bind(now, link, nameKey(name ?? "")),
 			db
 				.prepare(
 					`INSERT INTO sessions (token_hash, user_id, expires_at)
-					 SELECT ?1, user_id, ?2 FROM passkeys WHERE credential_id = ?3`,
+					 SELECT ?1, user_id, ?2 FROM invitations WHERE token_hash = ?3 AND expires_at > ?4`,
 				)
-				.bind(await hashToken(token), now + SESSION_SECONDS * 1000, credential.id),
+				.bind(await hashToken(token), now + SESSION_SECONDS * 1000, link, now),
 			db.prepare("DELETE FROM invitations WHERE token_hash = ?").bind(link),
 		])
-		.catch((error: unknown) => {
-			// Two people chose the same name at the same time.
-			if (String(error).includes("UNIQUE constraint failed: users.name_key")) {
-				throw new AppError("name_taken");
-			}
-			throw error;
-		});
-	if (!saved?.meta.changes) {
-		throw new AppError(isJoin ? "link_invalid" : "invitation_invalid");
+		.catch(refuseTakenName);
+	if (!created?.meta.changes) {
+		throw new AppError("invitation_invalid");
 	}
-	return token;
-}
-
-export async function startLogin(
-	db: D1Database,
-	rp: RelyingParty,
-): Promise<PublicKeyCredentialRequestOptionsJSON> {
-	const options = await generateAuthenticationOptions({
-		rpID: rp.id,
-		userVerification: "required",
-	});
-	await saveChallenge(db, options.challenge, {
-		purpose: "login",
-		link: null,
-		userId: null,
-		displayName: null,
-	});
-	return options;
-}
-
-/** Returns a session token. */
-export async function finishLogin(
-	db: D1Database,
-	rp: RelyingParty,
-	challenge: string,
-	response: AuthenticationResponseJSON,
-): Promise<string> {
-	const { purpose } = await useChallenge(db, challenge);
-	const passkey = await db
-		.prepare(
-			`SELECT public_key AS publicKey, counter, user_id AS userId
-			 FROM passkeys WHERE credential_id = ?`,
-		)
-		.bind(response.id)
-		.first<{ publicKey: Array<number>; counter: number; userId: string }>();
-	if (purpose !== "login" || !passkey) {
-		throw new AppError("passkey_rejected");
-	}
-	const { verified, authenticationInfo } = await verifyAuthenticationResponse({
-		response,
-		expectedChallenge: challenge,
-		expectedOrigin: rp.origin,
-		expectedRPID: rp.id,
-		credential: {
-			id: response.id,
-			publicKey: new Uint8Array(passkey.publicKey),
-			counter: passkey.counter,
-		},
-		requireUserVerification: true,
-	}).catch(() => {
-		throw new AppError("passkey_rejected");
-	});
-	if (!verified) {
-		throw new AppError("passkey_rejected");
-	}
-	const token = newToken();
-	const now = Date.now();
-	await db.batch([
-		db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
-		db
-			.prepare("UPDATE passkeys SET counter = ? WHERE credential_id = ?")
-			.bind(authenticationInfo.newCounter, response.id),
-		db
-			.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-			.bind(await hashToken(token), passkey.userId, now + SESSION_SECONDS * 1000),
-	]);
 	return token;
 }
 

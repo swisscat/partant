@@ -62,14 +62,17 @@ function Access() {
 		return (
 			<Page title="Votre accès personnel">
 				<div class="stack">
-					<p>Votre téléphone vous demandera votre visage, votre empreinte ou son code.</p>
+					<p>
+						Ce lien ne marche qu’une fois. Pour l’app installée sur un iPhone, ne continuez pas ici
+						: copiez-le et collez-le dans l’app.
+					</p>
 					<ActionButton
 						action={async () => {
 							await acceptInvitation(token);
 							location.replace("/");
 						}}
 					>
-						Créer mon accès
+						Me connecter
 					</ActionButton>
 				</div>
 			</Page>

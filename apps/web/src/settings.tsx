@@ -2,17 +2,38 @@ import { useEffect, useState } from "preact/hooks";
 import type { Group, User } from "./api.ts";
 import { createRecovery, getGroup, logOut, removeMember, replaceLink, saveTwint } from "./api.ts";
 import { InstallPanel } from "./install.tsx";
-import { ActionButton, ActionForm, Field, LinkField, Page } from "./ui.tsx";
+import { ActionButton, ActionForm, ConfirmButton, Field, LinkField, Page } from "./ui.tsx";
 
 function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group) => void }) {
 	const [link, setLink] = useState("");
-	const [isSure, setIsSure] = useState(false);
 	if (member.isAdmin) {
 		return (
 			<li>
-				<p>
-					<b>{member.displayName}</b> <span class="muted">gère le groupe</span>
-				</p>
+				<details>
+					<summary>
+						{member.displayName} <span class="muted">gère le groupe</span>
+					</summary>
+					<div class="stack">
+						<p>Le lien du groupe ne permet pas de se connecter à ce compte.</p>
+						{link ? (
+							<LinkField
+								label={`Lien personnel de ${member.displayName}, valable une fois pendant 24 heures`}
+								url={link}
+								text="Voici votre accès à Partant. Gardez ce lien pour vous."
+							/>
+						) : (
+							<ActionButton
+								quiet
+								action={async () => {
+									const { token } = await createRecovery(member.id);
+									setLink(`${location.origin}/acces#${token}`);
+								}}
+							>
+								Connecter un autre appareil
+							</ActionButton>
+						)}
+					</div>
+				</details>
 			</li>
 		);
 	}
@@ -20,49 +41,15 @@ function Member({ member, onRemoved }: { member: User; onRemoved: (group: Group)
 		<li>
 			<details>
 				<summary>{member.displayName}</summary>
-				<div class="stack">
-					{link ? (
-						<LinkField
-							label={`Lien personnel de ${member.displayName}, valable une fois pendant 24 heures`}
-							url={link}
-							text="Voici votre nouvel accès à Partant. Gardez ce lien pour vous."
-						/>
-					) : (
-						<ActionButton
-							quiet
-							action={async () => {
-								const { token } = await createRecovery(member.id);
-								setLink(`${location.origin}/acces#${token}`);
-							}}
-						>
-							Accès perdu : créer un lien personnel
-						</ActionButton>
-					)}
-					{isSure ? (
-						<>
-							<p>
-								{member.displayName} perdra son accès, et le lien du groupe changera. C’est
-								définitif.
-							</p>
-							<ActionButton
-								action={async () => {
-									onRemoved(await removeMember(member.id));
-								}}
-							>
-								Oui, supprimer {member.displayName}
-							</ActionButton>
-						</>
-					) : (
-						<ActionButton
-							quiet
-							action={() => {
-								setIsSure(true);
-							}}
-						>
-							Supprimer du groupe
-						</ActionButton>
-					)}
-				</div>
+				<ConfirmButton
+					question={`${member.displayName} perdra son accès, et le lien du groupe changera. C’est définitif.`}
+					yes={`Oui, supprimer ${member.displayName}`}
+					action={async () => {
+						onRemoved(await removeMember(member.id));
+					}}
+				>
+					Supprimer du groupe
+				</ConfirmButton>
 			</details>
 		</li>
 	);
@@ -90,7 +77,10 @@ function GroupPanel() {
 				<h2>Lien du groupe</h2>
 				{group.link ? (
 					<>
-						<p>Toute personne qui a ce lien peut rejoindre le groupe.</p>
+						<p>
+							Toute personne qui a ce lien peut rejoindre le groupe, ou s’y connecter au nom d’un
+							membre. Ne le partagez qu’avec vos voisins.
+						</p>
 						<LinkField
 							label="Lien à partager"
 							url={`${location.origin}/rejoindre#${group.link}`}
@@ -98,7 +88,10 @@ function GroupPanel() {
 						/>
 						{isSure ? (
 							<>
-								<p>L’ancien lien ne marchera plus. Les membres actuels gardent leur accès.</p>
+								<p>
+									L’ancien lien ne marchera plus. Les membres restent connectés, mais il leur faudra
+									le nouveau pour se reconnecter.
+								</p>
 								<ActionButton action={renew}>Oui, changer le lien</ActionButton>
 							</>
 						) : (

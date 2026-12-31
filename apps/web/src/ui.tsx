@@ -15,9 +15,6 @@ export function messageOf(error: unknown): string {
 	if (name === "NotAllowedError" || name === "AbortError") {
 		return "Confirmation annulée. Réessayez quand vous voulez.";
 	}
-	if (name === "InvalidStateError") {
-		return "Ce téléphone a déjà un accès. Connectez-vous.";
-	}
 	if (name === "TimeoutError" || message === "Failed to fetch" || message === "Load failed") {
 		return "Pas de connexion. Réessayez.";
 	}
